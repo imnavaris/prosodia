@@ -33,30 +33,31 @@ static void bloque(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a){ in
 static void trazo(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a,int gr){ int i; for(i=-gr;i<=gr;i++){ lin(e,x0+i,y0,x1+i,y1,r,g,b,a); if(gr>1) lin(e,x0,y0+i,x1,y1+i,r,g,b,a>2?a-2:a); } }
 static void grano(E *e,int cx,int cy,int ra,int r,int g,int b,int a,int n){ int i; for(i=0;i<n;i++){ int x=cx+((int)(R(e)%(unsigned)(ra*2+1))-ra); int y=cy+((int)(R(e)%(unsigned)(ra*2+1))-ra); pon(e,x,y,r,g,b,a); } }
 
-static void paleta_dom(E *e,int dom,int *r,int *g,int *b){
+static void paleta_dom(E *e,int dom,int idx,int *r,int *g,int *b){
+    int v=(int)((e->base>>((idx%7)*3))&0x3f);
     switch(dom){
-        case DOMINIO_AGUA: *r=40+((int)(e->base%30)); *g=130; *b=200; break;
-        case DOMINIO_FUEGO: *r=235; *g=110+((int)(e->base%50)); *b=35; break;
-        case DOMINIO_AIRE: *r=190; *g=220; *b=240; break;
-        case DOMINIO_TIERRA: *r=120; *g=105; *b=65; break;
-        case DOMINIO_LUZ: *r=255; *g=240; *b=190; break;
-        case DOMINIO_SOMBRA: *r=35; *g=30; *b=55; break;
-        case DOMINIO_CUERPO: *r=220; *g=175; *b=145; break;
-        case DOMINIO_EMOCION: *r=210; *g=90; *b=130; break;
-        case DOMINIO_MOVIMIENTO: *r=255; *g=210; *b=90; break;
-        case DOMINIO_TIEMPO: *r=160; *g=160; *b=190; break;
-        case DOMINIO_SONIDO: *r=140; *g=200; *b=220; break;
-        case DOMINIO_FORMA: *r=200; *g=200; *b=200; break;
-        case DOMINIO_VIDA: *r=85; *g=185; *b=95; break;
-        case DOMINIO_MUERTE: *r=45; *g=35; *b=45; break;
-        default: *r=150+((int)(e->base%70)); *g=140+((int)((e->base>>8)%70)); *b=160+((int)((e->base>>16)%70)); break;
+        case DOMINIO_AGUA: *r=35+v/3; *g=120+v/2; *b=190+v/4; break;
+        case DOMINIO_FUEGO: *r=225+v/4; *g=95+v; *b=30+v/3; break;
+        case DOMINIO_AIRE: *r=175+v/2; *g=210+v/3; *b=235+v/5; break;
+        case DOMINIO_TIERRA: *r=110+v/2; *g=95+v/3; *b=55+v/4; break;
+        case DOMINIO_LUZ: *r=245; *g=235-v/4; *b=170+v/2; break;
+        case DOMINIO_SOMBRA: *r=28+v/4; *g=24+v/4; *b=52+v/2; break;
+        case DOMINIO_CUERPO: *r=215+v/4; *g=165+v/3; *b=135+v/3; break;
+        case DOMINIO_EMOCION: *r=205+v/4; *g=80+v; *b=125+v/2; break;
+        case DOMINIO_MOVIMIENTO: *r=245; *g=200+v/3; *b=80+v/2; break;
+        case DOMINIO_TIEMPO: *r=145+v/2; *g=150+v/2; *b=185+v/2; break;
+        case DOMINIO_SONIDO: *r=130+v/2; *g=190+v/3; *b=215+v/4; break;
+        case DOMINIO_FORMA: *r=185+v/2; *g=185+v/3; *b=195+v/3; break;
+        case DOMINIO_VIDA: *r=75+v/3; *g=175+v/2; *b=90+v/3; break;
+        case DOMINIO_MUERTE: *r=40+v/4; *g=32+v/4; *b=48+v/3; break;
+        default: *r=140+v; *g=130+((v*3)%60); *b=155+((v*2)%50); break;
     }
 }
 
 static void fondo(E *e){
     int x,y,r1,g1,b1,r2,g2,b2;
-    paleta_dom(e,e->top1,&r1,&g1,&b1);
-    paleta_dom(e,e->top2,&r2,&g2,&b2);
+    paleta_dom(e,e->top1,0,&r1,&g1,&b1);
+    paleta_dom(e,e->top2,1,&r2,&g2,&b2);
     for(y=0;y<e->al;y++) for(x=0;x<e->an;x++){
         float nx=(float)x/(float)(e->an<1?1:e->an), ny=(float)y/(float)(e->al<1?1:e->al);
         float m=0.5f+0.5f*sinf(nx*3.14159f + (float)e->base*0.00001f);
@@ -107,7 +108,7 @@ static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
     float fase=(float)e->tick*0.06f + (float)idx*0.3f;
     for(i=0;i<c;i++){
         int pr,pg,pb; float x,y,vx,vy,rad,rad2; int forma;
-        paleta_dom(e,r.dominio,&pr,&pg,&pb);
+        paleta_dom(e,r.dominio,idx,&pr,&pg,&pb);
         x=rf(e,40,(float)e->an-40); y=rf(e,40,(float)e->al-40);
         vx=rf(e,-1.2f,1.2f)*(1.0f+e->es.energia-e->es.calma*0.5f); vy=rf(e,-1.0f,1.0f)*(1.0f+e->es.energia-e->es.calma*0.5f);
         rad=8+rf(e,0,28)+r.intensidad*6; rad2=rad*(0.35f+((h>>(i&7))&7u)*0.12f);
@@ -216,7 +217,7 @@ static void parsear(E *e,const char *texto){
 
 static void elegir_topes(E *e){ int i; e->top1=DOMINIO_TIEMPO; e->top2=DOMINIO_FORMA; for(i=1;i<16;i++){ if(e->dom[i]>e->dom[e->top1]){ e->top2=e->top1; e->top1=i; } else if(i!=e->top1 && e->dom[i]>e->dom[e->top2]) e->top2=i; } if(e->dom[e->top1]==0){ e->top1=DOMINIO_AIRE; e->top2=DOMINIO_LUZ; } }
 
-static int generar(E *e,const char *texto,const char *salida,int tick,int an,int al){
+static int generar(E *e,const char *texto,const char *salida,int tick,int an,int al,uint32_t semilla){
     int i; uint32_t corrida;
     memset(e,0,sizeof(*e));
     if(an<128) an=128;
@@ -232,7 +233,8 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     parsear(e,texto);
     e->base=2166136261u;
     for(i=0;i<e->opn;i++){ e->base^=(uint32_t)(unsigned char)e->ops[i].w[0]*((uint32_t)i+1); e->base*=16777619u; }
-    corrida = tick>0 ? ((uint32_t)tick*1013u ^ (e->base*2654435761u)) : semilla_corrida();
+    if(semilla) corrida=semilla ^ (uint32_t)tick*1013u;
+    else corrida = tick>0 ? ((uint32_t)tick*1013u ^ (e->base*2654435761u)) : semilla_corrida();
     e->s = e->base ^ (corrida & 0xffu);
     e->l += ((float)(corrida & 0x1f) - 16.0f) * 0.002f;
     e->o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.002f;
@@ -255,6 +257,7 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     { int rc=guardar(e,salida); int n=e->opn; free(e->ops); free(e->p); free(e->px); return rc==0?n:-1; }
 }
 
-int obra_generar_desde_texto_tick_tamano(const char *texto,const char *salida,int tick,int an,int al){ E e; if(!texto||!salida) return -1; return generar(&e,texto,salida,tick,an,al); }
+int obra_generar_desde_texto_tick_tamano_semilla(const char *texto,const char *salida,int tick,int an,int al,uint32_t semilla){ E e; if(!texto||!salida) return -1; return generar(&e,texto,salida,tick,an,al,semilla); }
+int obra_generar_desde_texto_tick_tamano(const char *texto,const char *salida,int tick,int an,int al){ return obra_generar_desde_texto_tick_tamano_semilla(texto,salida,tick,an,al,0); }
 int obra_generar_desde_texto_tick(const char *texto,const char *salida,int tick){ return obra_generar_desde_texto_tick_tamano(texto,salida,tick,768,512); }
 int obra_generar_desde_texto(const char *texto,const char *salida){ return obra_generar_desde_texto_tick(texto,salida,0); }

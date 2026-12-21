@@ -19,6 +19,7 @@ extern const u8 corredor_fin[];
 int obra_generar_desde_texto(const char *texto, const char *salida);
 int obra_generar_desde_texto_tick(const char *texto, const char *salida, int tick);
 int obra_generar_desde_texto_tick_tamano(const char *texto, const char *salida, int tick, int an, int al);
+int obra_generar_desde_texto_tick_tamano_semilla(const char *texto, const char *salida, int tick, int an, int al, unsigned int semilla);
 
 static u8 *leer_archivo(const char *ruta, size_t *largo) {
     FILE *f = fopen(ruta, "rb");
@@ -39,7 +40,7 @@ static u8 *leer_archivo(const char *ruta, size_t *largo) {
     return buf;
 }
 
-static int ejecutar_programa(const char *entrada, const char *salida, int an, int al) {
+static int ejecutar_programa(const char *entrada, const char *salida, int an, int al, unsigned int semilla) {
     size_t largo = 0;
     u8 *texto = leer_archivo(entrada, &largo);
     int n;
@@ -47,7 +48,7 @@ static int ejecutar_programa(const char *entrada, const char *salida, int an, in
         fprintf(stderr, "No se pudo leer %s\n", entrada);
         return 1;
     }
-    n = obra_generar_desde_texto_tick_tamano((const char *)texto, salida, 0, an, al);
+    n = obra_generar_desde_texto_tick_tamano_semilla((const char *)texto, salida, 0, an, al, semilla);
     free(texto);
     if (n < 0) { fprintf(stderr, "No se pudo escribir %s\n", salida); return 1; }
     fprintf(stderr, "prosodia: %d palabras -> %s\n", n, salida);
@@ -125,9 +126,9 @@ static void servir_vivo(void){
         "@media(max-width:900px){body{grid-template-columns:1fr}#izq{min-height:45vh}#p{min-height:45vh}}"
         "</style></head><body>"
         "<div id=izq><textarea id=t placeholder='Escribí tu poema acá...'></textarea>"
-        "<div id=bar><span id=st>palabras 0 · tick 0</span><label>ancho<input id=w type=number min=128 max=1600 value=768></label><label>alto<input id=h type=number min=96 max=1200 value=512></label><button id=pausa>pausa</button><button id=png>png</button></div></div>"
+        "<div id=bar><span id=st>palabras 0 · tick 0</span><label>ancho<input id=w type=number min=128 max=1600 value=768></label><label>alto<input id=h type=number min=96 max=1200 value=512></label><label>semilla<input id=sd type=number min=0 value=0></label><button id=pausa>pausa</button><button id=png>png</button><button id=link>link</button></div></div>"
         "<div id=p><canvas id=c></canvas></div>"
-        "<script>const t=document.getElementById('t'),cv=document.getElementById('c'),cx=cv.getContext('2d'),st=document.getElementById('st'),W=document.getElementById('w'),H=document.getElementById('h'),bp=document.getElementById('pausa'),bg=document.getElementById('png');let tm,ult='',tick=0,busy=false,pend=false,pausa=false;try{const s=JSON.parse(localStorage.getItem('prosodia_vivo')||'{}');if(s.t)t.value=s.t;if(s.w)W.value=s.w;if(s.h)H.value=s.h;}catch(e){}function guardar(){try{localStorage.setItem('prosodia_vivo',JSON.stringify({t:t.value,w:W.value,h:H.value}));}catch(e){}}function palabras(v){const m=v.match(/[A-Za-zÀ-ÿ]+/g);return m?m.length:0;}async function r(force){const v=t.value,w=+W.value||768,h=+H.value||512;if(!force&&v===ult)return;ult=v;if(busy){pend=true;return;}busy=true;try{const b=await fetch('/render?p='+encodeURIComponent(v)+'&t='+(tick++)+'&w='+w+'&h='+h);if(!b.ok)return;const a=await b.arrayBuffer();const d=new Uint8Array(a);if(d.length<16||d[0]!=80)return;let p=0;function nl(){let s='';while(p<d.length&&d[p]!=10)s+=String.fromCharCode(d[p++]);p++;return s;}nl();const wh=nl().trim().split(/\\s+/);const nw=+wh[0],nh=+wh[1];nl();if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh;}const im=cx.createImageData(nw,nh);for(let j=0;j<im.data.length&&p<d.length;j+=4){im.data[j]=d[p++];im.data[j+1]=d[p++];im.data[j+2]=d[p++];im.data[j+3]=255;}cx.putImageData(im,0,0);st.textContent='palabras '+palabras(v)+' · tick '+tick+' · '+nw+'x'+nh+(pausa?' · pausa':'');}finally{busy=false;if(pend){pend=false;r(true);}}}t.addEventListener('input',()=>{guardar();clearTimeout(tm);tm=setTimeout(()=>r(false),120);});W.addEventListener('change',()=>{guardar();r(true);});H.addEventListener('change',()=>{guardar();r(true);});bp.addEventListener('click',()=>{pausa=!pausa;bp.textContent=pausa?'seguir':'pausa';r(true);});bg.addEventListener('click',()=>{const a=document.createElement('a');a.download='prosodia.png';a.href=cv.toDataURL('image/png');a.click();});setInterval(()=>{if(!pausa)r(true);},220);r(true);</script>"
+        "<script>const t=document.getElementById('t'),cv=document.getElementById('c'),cx=cv.getContext('2d'),st=document.getElementById('st'),W=document.getElementById('w'),H=document.getElementById('h'),SD=document.getElementById('sd'),bp=document.getElementById('pausa'),bg=document.getElementById('png'),bl=document.getElementById('link');let tm,ult='',tick=0,busy=false,pend=false,pausa=false;const preset='se propaga, me invita, existe y baila de nuevo.\nel tiempo es azaroso ante los ojos del miedo';try{const q=new URLSearchParams(location.search);const s=JSON.parse(localStorage.getItem('prosodia_vivo')||'{}');t.value=q.get('p')||s.t||preset;W.value=q.get('w')||s.w||768;H.value=q.get('h')||s.h||512;SD.value=q.get('r')||s.r||0;}catch(e){t.value=preset;}function guardar(){try{localStorage.setItem('prosodia_vivo',JSON.stringify({t:t.value,w:W.value,h:H.value,r:SD.value}));}catch(e){}}function palabras(v){const m=v.match(/[A-Za-zÀ-ÿ]+/g);return m?m.length:0;}async function r(force){const v=t.value,w=+W.value||768,h=+H.value||512,sd=+SD.value||0;if(!force&&v===ult)return;ult=v;if(busy){pend=true;return;}busy=true;try{const b=await fetch('/render?p='+encodeURIComponent(v)+'&t='+(tick++)+'&w='+w+'&h='+h+'&r='+sd);if(!b.ok)return;const a=await b.arrayBuffer();const d=new Uint8Array(a);if(d.length<16||d[0]!=80)return;let p=0;function nl(){let s='';while(p<d.length&&d[p]!=10)s+=String.fromCharCode(d[p++]);p++;return s;}nl();const wh=nl().trim().split(/\\s+/);const nw=+wh[0],nh=+wh[1];nl();if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh;}const im=cx.createImageData(nw,nh);for(let j=0;j<im.data.length&&p<d.length;j+=4){im.data[j]=d[p++];im.data[j+1]=d[p++];im.data[j+2]=d[p++];im.data[j+3]=255;}cx.putImageData(im,0,0);st.textContent='palabras '+palabras(v)+' · tick '+tick+' · '+nw+'x'+nh+' · semilla '+sd+(pausa?' · pausa':'');}finally{busy=false;if(pend){pend=false;r(true);}}}t.addEventListener('input',()=>{guardar();clearTimeout(tm);tm=setTimeout(()=>r(false),120);});W.addEventListener('change',()=>{guardar();r(true);});H.addEventListener('change',()=>{guardar();r(true);});SD.addEventListener('change',()=>{guardar();r(true);});bp.addEventListener('click',()=>{pausa=!pausa;bp.textContent=pausa?'seguir':'pausa';r(true);});bg.addEventListener('click',()=>{const a=document.createElement('a');a.download='prosodia.png';a.href=cv.toDataURL('image/png');a.click();});bl.addEventListener('click',()=>{const u=new URL(location.href);u.searchParams.set('p',t.value);u.searchParams.set('w',W.value);u.searchParams.set('h',H.value);u.searchParams.set('r',SD.value);navigator.clipboard.writeText(u.toString());st.textContent=st.textContent+' · link copiado';});setInterval(()=>{if(!pausa)r(true);},220);r(true);</script>"
         "</body></html>";
     if(s<0){ perror("socket"); return; }
     setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&uno,sizeof(uno));
@@ -149,7 +150,7 @@ static void servir_vivo(void){
         if(rn>=sizeof(req)-1){ const char *e413="HTTP/1.1 414 URI Too Long\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"; enviar_todo(c,e413,strlen(e413)); close(c); continue; }
         if(strncmp(req,"GET ",4)!=0){ const char *e405="HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"; enviar_todo(c,e405,strlen(e405)); close(c); continue; }
         if(strncmp(req,"GET /render?",12)==0){
-            const char *q=req+12; const char *e=q;
+            const char *q=req+12; const char *e=q; unsigned int sem=0;
             while(*e && *e!=' ' && *e!='\r' && *e!='\n') e++;
             { const char *p=q; while(p<e){
                 const char *amp=memchr(p,'&',(size_t)(e-p));
@@ -158,15 +159,16 @@ static void servir_vivo(void){
                 else if(len>=2 && p[0]=='t' && p[1]=='='){ char tmp[16]; size_t l=len-2; if(l>15) l=15; memcpy(tmp,p+2,l); tmp[l]=0; tick=atoi(tmp); }
                 else if(len>=2 && p[0]=='w' && p[1]=='='){ char tmp[16]; size_t l=len-2; if(l>15) l=15; memcpy(tmp,p+2,l); tmp[l]=0; an=atoi(tmp); }
                 else if(len>=2 && p[0]=='h' && p[1]=='='){ char tmp[16]; size_t l=len-2; if(l>15) l=15; memcpy(tmp,p+2,l); tmp[l]=0; al=atoi(tmp); }
+                else if(len>=2 && p[0]=='r' && p[1]=='='){ char tmp[16]; size_t l=len-2; if(l>15) l=15; memcpy(tmp,p+2,l); tmp[l]=0; sem=(unsigned int)strtoul(tmp,NULL,10); }
                 if(!amp) break;
                 p=amp+1;
               } }
             if(tick<0) tick=0;
             if(an<128||an>1600) an=768;
             if(al<96||al>1200) al=512;
-            obra_generar_desde_texto_tick_tamano(poema,"/tmp/prosodia_vivo.ppm",tick,an,al);
-            { size_t l=0; u8 *ppm=leer_archivo("/tmp/prosodia_vivo.ppm",&l); char h[160]; int hl;
-              if(ppm){ hl=snprintf(h,sizeof(h),"HTTP/1.1 200 OK\r\nContent-Type: image/x-portable-pixmap\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",l); enviar_todo(c,h,(size_t)hl); enviar_todo(c,ppm,l); free(ppm); }
+            { int palabras=obra_generar_desde_texto_tick_tamano_semilla(poema,"/tmp/prosodia_vivo.ppm",tick,an,al,sem);
+              size_t l=0; u8 *ppm=leer_archivo("/tmp/prosodia_vivo.ppm",&l); char h[220]; int hl;
+              if(ppm){ hl=snprintf(h,sizeof(h),"HTTP/1.1 200 OK\r\nContent-Type: image/x-portable-pixmap\r\nContent-Length: %zu\r\nX-Prosodia-Palabras: %d\r\nX-Prosodia-Tick: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",l,palabras,tick); enviar_todo(c,h,(size_t)hl); enviar_todo(c,ppm,l); free(ppm); }
               else { const char *err="HTTP/1.1 500 ERR\r\nConnection: close\r\n\r\n"; enviar_todo(c,err,strlen(err)); }
             }
         } else if(strncmp(req,"GET / ",6)==0 || strncmp(req,"GET / HTTP",10)==0) {
@@ -183,9 +185,9 @@ static void servir_vivo(void){
 int main(int argc, char **argv) {
     const char *entrada = NULL;
     const char *salida = "obra.ppm";
-    int i, an=768, al=512;
+    int i, an=768, al=512; unsigned int semilla=0;
     if (argc < 2) {
-        fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|vivo|version> poema.prs [-o salida] [-s 768x512]\n");
+        fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|vivo|version> poema.prs [-o salida] [-s 768x512] [-r semilla]\n");
         return 1;
     }
     if (strcmp(argv[1], "version") == 0) {
@@ -195,11 +197,12 @@ int main(int argc, char **argv) {
     for (i = 2; i < argc; i++) {
         if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) salida = argv[++i];
         else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) { if(sscanf(argv[++i], "%dx%d", &an, &al) != 2){ fprintf(stderr, "Tamano invalido\n"); return 1; } }
+        else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc) semilla = (unsigned int)strtoul(argv[++i], NULL, 10);
         else if (!entrada) entrada = argv[i];
     }
     if (strcmp(argv[1], "ejecutar") == 0) {
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        return ejecutar_programa(entrada, salida, an, al);
+        return ejecutar_programa(entrada, salida, an, al, semilla);
     }
     if (strcmp(argv[1], "compilar") == 0) {
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
