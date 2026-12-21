@@ -26,7 +26,16 @@ typedef struct {
     time_t firma_sec;
     long firma_nsec;
     unsigned long version;
+    char estado[512];
+    int ultimo_ok;
+    double ultimo_ms;
 } Vivo;
+
+static double ahora_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1000000.0;
+}
 
 static void obtener_raiz(char *destino, size_t largo) {
     const char *env = getenv("PROSODIA_RAIZ");
@@ -64,26 +73,38 @@ static int leer_firma(const char *ruta, time_t *sec, long *nsec) {
 static int actualizar_desde_datos(Vivo *v, const unsigned char *datos, size_t largo, int mostrar) {
     if (largo == 0) {
         v->valido = 0;
+        v->ultimo_ok = 1;
+        v->ultimo_ms = 0.0;
+        snprintf(v->estado, sizeof v->estado, "Poema vacío. Escribí un poema y presioná Enter.");
         v->version++;
         if (mostrar) anunciar("Vivo: poema vacío.\n");
         return 0;
     }
+    double inicio = ahora_ms();
     Mundo nuevo;
     Diagnostico d;
     memset(&d, 0, sizeof d);
     if (analizar_mundo(datos, largo, v->dic, &nuevo, &d)) {
+        double ms = ahora_ms() - inicio;
+        v->ultimo_ok = 0;
+        v->ultimo_ms = ms;
+        snprintf(v->estado, sizeof v->estado, "Error %s (%d:%d): %s", d.codigo, d.linea, d.columna, d.ayuda);
         if (mostrar) {
             fprintf(stderr, "Vivo: %d:%d: %s: %s\n", d.linea, d.columna, d.codigo, d.ayuda);
             fflush(stderr);
         }
         return -1;
     }
+    double ms = ahora_ms() - inicio;
     v->mundo = nuevo;
     v->valido = 1;
+    v->ultimo_ok = 1;
+    v->ultimo_ms = ms;
     v->version++;
+    snprintf(v->estado, sizeof v->estado, "%d versos · %d entidades · %d acciones · %.1f ms · plan %.8s",
+             nuevo.versos, nuevo.cantidad_entidades, nuevo.cantidad_reglas, ms, nuevo.hash);
     if (mostrar) {
-        printf("Vivo: %d versos, %d entidades, %d acciones · plan %s\n",
-               nuevo.versos, nuevo.cantidad_entidades, nuevo.cantidad_reglas, nuevo.hash);
+        printf("Vivo: %s\n", v->estado);
         fflush(stdout);
         if (v->carpeta) {
             ResultadoMundo r;
@@ -95,6 +116,9 @@ static int actualizar_desde_datos(Vivo *v, const unsigned char *datos, size_t la
                 fflush(stdout);
             }
         }
+    } else if (v->carpeta) {
+        ResultadoMundo r;
+        ejecutar_mundo(&nuevo, v->carpeta, "vivo", 1, &r);
     }
     return 0;
 }
@@ -305,15 +329,292 @@ static void reconstruir_audio(Vivo *v, unsigned char **pcm, size_t *pcm_largo, S
     }
 }
 
-static int ejecutar_sdl(Vivo *v, int hay_archivo, int mostrar) {
+typedef struct {
+    unsigned char c;
+    unsigned char f[7];
+} Glifo;
+
+static const Glifo GLIFOS[] = {
+    { ' ', { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
+    { '!', { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 } },
+    { '"', { 0x0A, 0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00 } },
+    { '#', { 0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A } },
+    { '$', { 0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04 } },
+    { '%', { 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03 } },
+    { '&', { 0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D } },
+    { '\'', { 0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00 } },
+    { '(', { 0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02 } },
+    { ')', { 0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08 } },
+    { '*', { 0x00, 0x0A, 0x04, 0x1F, 0x04, 0x0A, 0x00 } },
+    { '+', { 0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00 } },
+    { ',', { 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x08 } },
+    { '-', { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 } },
+    { '.', { 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C } },
+    { '/', { 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10 } },
+    { '0', { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E } },
+    { '1', { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+    { '2', { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F } },
+    { '3', { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E } },
+    { '4', { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 } },
+    { '5', { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E } },
+    { '6', { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E } },
+    { '7', { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 } },
+    { '8', { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E } },
+    { '9', { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C } },
+    { ':', { 0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00 } },
+    { ';', { 0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x04, 0x08 } },
+    { '<', { 0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02 } },
+    { '=', { 0x00, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00 } },
+    { '>', { 0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08 } },
+    { '?', { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 } },
+    { '@', { 0x0E, 0x11, 0x17, 0x15, 0x17, 0x10, 0x0E } },
+    { 'A', { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+    { 'B', { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E } },
+    { 'C', { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E } },
+    { 'D', { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C } },
+    { 'E', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F } },
+    { 'F', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 } },
+    { 'G', { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F } },
+    { 'H', { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+    { 'I', { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+    { 'J', { 0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C } },
+    { 'K', { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 } },
+    { 'L', { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F } },
+    { 'M', { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 } },
+    { 'N', { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 } },
+    { 'O', { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+    { 'P', { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 } },
+    { 'Q', { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D } },
+    { 'R', { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 } },
+    { 'S', { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E } },
+    { 'T', { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
+    { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+    { 'V', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
+    { 'W', { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11 } },
+    { 'X', { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 } },
+    { 'Y', { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 } },
+    { 'Z', { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F } },
+    { '[', { 0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E } },
+    { '\\', { 0x10, 0x10, 0x08, 0x04, 0x02, 0x01, 0x01 } },
+    { ']', { 0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E } },
+    { '^', { 0x04, 0x0A, 0x11, 0x00, 0x00, 0x00, 0x00 } },
+    { '_', { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F } },
+    { '`', { 0x08, 0x04, 0x02, 0x00, 0x00, 0x00, 0x00 } },
+    { 'a', { 0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F } },
+    { 'b', { 0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x1E } },
+    { 'c', { 0x00, 0x00, 0x0E, 0x10, 0x10, 0x11, 0x0E } },
+    { 'd', { 0x01, 0x01, 0x0D, 0x13, 0x11, 0x11, 0x0F } },
+    { 'e', { 0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E } },
+    { 'f', { 0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08 } },
+    { 'g', { 0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x0E } },
+    { 'h', { 0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x11 } },
+    { 'i', { 0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E } },
+    { 'j', { 0x02, 0x00, 0x06, 0x02, 0x02, 0x12, 0x0C } },
+    { 'k', { 0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12 } },
+    { 'l', { 0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+    { 'm', { 0x00, 0x00, 0x1A, 0x15, 0x15, 0x11, 0x11 } },
+    { 'n', { 0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11 } },
+    { 'o', { 0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E } },
+    { 'p', { 0x00, 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10 } },
+    { 'q', { 0x00, 0x0D, 0x13, 0x13, 0x0F, 0x01, 0x01 } },
+    { 'r', { 0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10 } },
+    { 's', { 0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E } },
+    { 't', { 0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06 } },
+    { 'u', { 0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D } },
+    { 'v', { 0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
+    { 'w', { 0x00, 0x00, 0x11, 0x11, 0x15, 0x15, 0x0A } },
+    { 'x', { 0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11 } },
+    { 'y', { 0x00, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x0E } },
+    { 'z', { 0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F } },
+    { '{', { 0x02, 0x04, 0x04, 0x08, 0x04, 0x04, 0x02 } },
+    { '|', { 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
+    { '}', { 0x08, 0x04, 0x04, 0x02, 0x04, 0x04, 0x08 } },
+    { '~', { 0x00, 0x00, 0x08, 0x15, 0x02, 0x00, 0x00 } },
+    { 0xA1, { 0x04, 0x00, 0x04, 0x04, 0x04, 0x04, 0x04 } },
+    { 0xBF, { 0x04, 0x00, 0x04, 0x08, 0x10, 0x11, 0x0E } }
+};
+
+static int utf8_siguiente(const unsigned char *s, size_t n, size_t *pos, uint32_t *cp) {
+    if (*pos >= n) return 0;
+    unsigned char a = s[*pos];
+    if (a < 0x80) { *cp = a; (*pos)++; return 1; }
+    int extra;
+    uint32_t valor;
+    if ((a & 0xe0) == 0xc0) { valor = a & 0x1f; extra = 1; }
+    else if ((a & 0xf0) == 0xe0) { valor = a & 0x0f; extra = 2; }
+    else if ((a & 0xf8) == 0xf0) { valor = a & 0x07; extra = 3; }
+    else { (*pos)++; return 0; }
+    if (*pos + (size_t)extra >= n) { (*pos)++; return 0; }
+    for (int i = 1; i <= extra; i++) {
+        unsigned char b = s[*pos + (size_t)i];
+        if ((b & 0xc0) != 0x80) { (*pos)++; return 0; }
+        valor = (valor << 6) | (b & 0x3f);
+    }
+    *cp = valor;
+    *pos += (size_t)extra + 1;
+    return 1;
+}
+
+static uint32_t normalizar_cp(uint32_t cp, int *acento) {
+    *acento = 0;
+    switch (cp) {
+        case 0xe1: *acento = 1; return 'a';
+        case 0xe9: *acento = 1; return 'e';
+        case 0xed: *acento = 1; return 'i';
+        case 0xf3: *acento = 1; return 'o';
+        case 0xfa: *acento = 1; return 'u';
+        case 0xc1: *acento = 1; return 'A';
+        case 0xc9: *acento = 1; return 'E';
+        case 0xcd: *acento = 1; return 'I';
+        case 0xd3: *acento = 1; return 'O';
+        case 0xda: *acento = 1; return 'U';
+        case 0xfc: *acento = 2; return 'u';
+        case 0xdc: *acento = 2; return 'U';
+        case 0xf1: *acento = 3; return 'n';
+        case 0xd1: *acento = 3; return 'N';
+        default: return cp;
+    }
+}
+
+static const unsigned char *buscar_glifo(uint32_t cp) {
+    for (size_t i = 0; i < sizeof GLIFOS / sizeof GLIFOS[0]; i++) {
+        if (GLIFOS[i].c == cp) return GLIFOS[i].f;
+    }
+    return NULL;
+}
+
+static void dibujar_cp(SDL_Renderer *ren, uint32_t cp, int x, int y, int escala, int r, int g, int b) {
+    int acento = 0;
+    cp = normalizar_cp(cp, &acento);
+    const unsigned char *f = buscar_glifo(cp);
+    if (!f) f = buscar_glifo('?');
+    if (!f) return;
+    SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255);
+    for (int fila = 0; fila < 7; fila++) {
+        for (int col = 0; col < 5; col++) {
+            if (f[fila] & (1u << (4 - col))) {
+                SDL_Rect rc = { x + col * escala, y + (fila + 2) * escala, escala, escala };
+                SDL_RenderFillRect(ren, &rc);
+            }
+        }
+    }
+    if (acento == 1) {
+        SDL_Rect a = { x + 3 * escala, y, escala, escala };
+        SDL_Rect b = { x + 2 * escala, y + escala, escala, escala };
+        SDL_RenderFillRect(ren, &a);
+        SDL_RenderFillRect(ren, &b);
+    } else if (acento == 2) {
+        SDL_Rect a = { x + escala, y + escala, escala, escala };
+        SDL_Rect b = { x + 3 * escala, y + escala, escala, escala };
+        SDL_RenderFillRect(ren, &a);
+        SDL_RenderFillRect(ren, &b);
+    } else if (acento == 3) {
+        SDL_Rect a = { x + escala, y + escala, 2 * escala, escala };
+        SDL_Rect b = { x + 3 * escala, y, 2 * escala, escala };
+        SDL_RenderFillRect(ren, &a);
+        SDL_RenderFillRect(ren, &b);
+    }
+}
+
+static int contar_lineas_visuales(const unsigned char *texto, size_t largo, int max_cols) {
+    int lineas = 1, col = 0;
+    size_t i = 0;
+    while (i < largo) {
+        uint32_t cp;
+        if (!utf8_siguiente(texto, largo, &i, &cp)) continue;
+        if (cp == '\n') { lineas++; col = 0; }
+        else {
+            if (col >= max_cols) { lineas++; col = 0; }
+            col++;
+        }
+    }
+    return lineas;
+}
+
+static void dibujar_parrafo(SDL_Renderer *ren, const unsigned char *texto, size_t largo,
+                            int x, int y, int ancho, int alto, int escala,
+                            int r, int g, int b, int cursor) {
+    int cw = 6 * escala;
+    int lh = 10 * escala;
+    int max_cols = ancho / cw;
+    if (max_cols < 1) max_cols = 1;
+    int max_lineas = alto / lh;
+    if (max_lineas < 1) max_lineas = 1;
+    int total = contar_lineas_visuales(texto, largo, max_cols);
+    int desde = total > max_lineas ? total - max_lineas : 0;
+    int linea = 0, col = 0;
+    int xcur = x;
+    int ycur = y;
+    size_t i = 0;
+    while (i < largo) {
+        uint32_t cp;
+        if (!utf8_siguiente(texto, largo, &i, &cp)) continue;
+        if (cp == '\n') {
+            linea++;
+            col = 0;
+            xcur = x;
+            ycur = y + (linea - desde) * lh;
+            continue;
+        }
+        if (col >= max_cols) {
+            linea++;
+            col = 0;
+            xcur = x;
+            ycur = y + (linea - desde) * lh;
+        }
+        if (linea >= desde && linea < desde + max_lineas) {
+            dibujar_cp(ren, cp, xcur, ycur, escala, r, g, b);
+        }
+        col++;
+        xcur += cw;
+    }
+    if (cursor && linea >= desde && linea < desde + max_lineas) {
+        if (col >= max_cols) {
+            linea++;
+            col = 0;
+            xcur = x;
+            ycur = y + (linea - desde) * lh;
+        }
+        if (linea >= desde && linea < desde + max_lineas) {
+            SDL_SetRenderDrawColor(ren, 120, 230, 170, 255);
+            SDL_Rect rc = { xcur, ycur + 2 * escala, escala, 7 * escala };
+            SDL_RenderFillRect(ren, &rc);
+        }
+    }
+}
+
+static void rellenar_panel(SDL_Renderer *ren, int x, int y, int w, int h, int r, int g, int b) {
+    SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255);
+    SDL_Rect rc = { x, y, w, h };
+    SDL_RenderFillRect(ren, &rc);
+}
+
+static void agregar_texto_editor(Vivo *v, const char *texto) {
+    if (!texto || !texto[0]) return;
+    size_t l = strlen(texto);
+    if (v->poema.largo > 65536) return;
+    if (v->poema.largo + l > 65536) l = 65536 - v->poema.largo;
+    buffer_agregar(&v->poema, texto, l);
+}
+
+static void borrar_ultimo_utf8(Vivo *v) {
+    if (v->poema.largo == 0) return;
+    size_t i = v->poema.largo - 1;
+    while (i > 0 && (v->poema.datos[i] & 0xc0) == 0x80) i--;
+    v->poema.largo = i;
+}
+
+static int ejecutar_gui(Vivo *v, int hay_archivo, int auto_cierre) {
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "SDL: %s\n", SDL_GetError());
-        return ejecutar_consola(v, hay_archivo, mostrar);
+        return ejecutar_consola(v, hay_archivo, 1);
     }
     int audio_ok = SDL_InitSubSystem(SDL_INIT_AUDIO) == 0;
-    int ancho = ESCENA_ANCHO, alto = ESCENA_ALTO;
-    SDL_Window *win = SDL_CreateWindow("Prosodia · vivo", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       ancho * 4, alto * 4, SDL_WINDOW_SHOWN);
+    const int W = 1120, H = 640;
+    const int PANEL_IZQ = 520;
+    const int BARRA_H = 32;
+    SDL_Window *win = SDL_CreateWindow("Prosodia · vivo · GUI", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                       W, H, SDL_WINDOW_SHOWN);
     SDL_Renderer *ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : NULL;
     if (win && !ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!win || !ren) {
@@ -321,10 +622,11 @@ static int ejecutar_sdl(Vivo *v, int hay_archivo, int mostrar) {
         if (ren) SDL_DestroyRenderer(ren);
         if (win) SDL_DestroyWindow(win);
         SDL_Quit();
-        return ejecutar_consola(v, hay_archivo, mostrar);
+        return ejecutar_consola(v, hay_archivo, 1);
     }
-    SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, ancho, alto);
-    unsigned char *fb = malloc((size_t)ancho * alto * 3);
+    SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING,
+                                         ESCENA_ANCHO, ESCENA_ALTO);
+    unsigned char *fb = malloc((size_t)ESCENA_ANCHO * ESCENA_ALTO * 3);
     if (!tex || !fb) {
         free(fb);
         if (tex) SDL_DestroyTexture(tex);
@@ -347,49 +649,123 @@ static int ejecutar_sdl(Vivo *v, int hay_archivo, int mostrar) {
     unsigned char *pcm = NULL;
     size_t pcm_largo = 0;
     unsigned long version_audio = (unsigned long)-1;
-    Lector lector;
-    memset(&lector, 0, sizeof lector);
     int salir = 0;
     int cuadro = 0;
-    Uint32 ultima_revision = 0;
-    revisar_archivo(v, mostrar);
-    if (!hay_archivo && mostrar) {
-        anunciar("Vivo: escribí versos y Enter en la terminal. Comandos: .limpiar .atras .guardar ruta .salir\n> ");
+    int cursor_visible = 1;
+    Uint32 inicio = SDL_GetTicks();
+    Uint32 ultimo_parpadeo = inicio;
+    SDL_StartTextInput();
+    if (v->poema.largo == 0) {
+        actualizar_desde_datos(v, NULL, 0, 0);
     }
     while (!salir) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_QUIT) salir = 1;
-            else if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) salir = 1;
+            if (ev.type == SDL_QUIT) {
+                salir = 1;
+            } else if (ev.type == SDL_TEXTINPUT) {
+                agregar_texto_editor(v, ev.text.text);
+                actualizar_desde_datos(v, v->poema.datos, v->poema.largo, 0);
+            } else if (ev.type == SDL_KEYDOWN) {
+                SDL_Keycode sym = ev.key.keysym.sym;
+                Uint16 mod = ev.key.keysym.mod;
+                if (sym == SDLK_ESCAPE) {
+                    salir = 1;
+                } else if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) {
+                    buffer_poner(&v->poema, '\n');
+                    actualizar_desde_datos(v, v->poema.datos, v->poema.largo, 0);
+                } else if (sym == SDLK_BACKSPACE) {
+                    borrar_ultimo_utf8(v);
+                    actualizar_desde_datos(v, v->poema.datos, v->poema.largo, 0);
+                } else if (sym == SDLK_TAB) {
+                    agregar_texto_editor(v, "  ");
+                    actualizar_desde_datos(v, v->poema.datos, v->poema.largo, 0);
+                } else if ((mod & KMOD_CTRL) && sym == SDLK_l) {
+                    v->poema.largo = 0;
+                    actualizar_desde_datos(v, NULL, 0, 0);
+                } else if ((mod & KMOD_CTRL) && sym == SDLK_v) {
+                    char *portapapeles = SDL_GetClipboardText();
+                    if (portapapeles) {
+                        agregar_texto_editor(v, portapapeles);
+                        SDL_free(portapapeles);
+                        actualizar_desde_datos(v, v->poema.datos, v->poema.largo, 0);
+                    }
+                } else if ((mod & KMOD_CTRL) && sym == SDLK_s) {
+                    if (v->archivo) {
+                        if (escribir_archivo_atomico(v->archivo, v->poema.datos ? v->poema.datos : (const unsigned char *)"",
+                                                    v->poema.largo, 0644) == 0) {
+                            snprintf(v->estado, sizeof v->estado, "Guardado en %s", v->archivo);
+                        } else {
+                            snprintf(v->estado, sizeof v->estado, "No se pudo guardar %s", v->archivo);
+                        }
+                    } else {
+                        snprintf(v->estado, sizeof v->estado, "Usá prosodia vivo archivo.prs para guardar con Ctrl+S");
+                    }
+                }
+            }
         }
         Uint32 ahora = SDL_GetTicks();
-        if (hay_archivo && ahora - ultima_revision >= 100) {
-            ultima_revision = ahora;
-            revisar_archivo(v, mostrar);
+        if (auto_cierre > 0 && (int)(ahora - inicio) >= auto_cierre) salir = 1;
+        if (ahora - ultimo_parpadeo >= 500) {
+            ultimo_parpadeo = ahora;
+            cursor_visible = !cursor_visible;
         }
-        atender_stdin(v, &lector, &salir, mostrar, !hay_archivo);
-        if (lector.eof && !hay_archivo && !isatty(STDIN_FILENO)) salir = 1;
         if (v->version != version_audio) {
             version_audio = v->version;
             reconstruir_audio(v, &pcm, &pcm_largo, audio);
         }
-        if (v->valido) {
-            if (escena_cuadro(&v->mundo, cuadro % (v->mundo.cuadros > 0 ? v->mundo.cuadros : 1), fb) != 0) {
-                memset(fb, 8, (size_t)ancho * alto * 3);
-            }
-        } else {
-            memset(fb, 8, (size_t)ancho * alto * 3);
-        }
         if (audio && pcm && pcm_largo && SDL_GetQueuedAudioSize(audio) == 0) {
             SDL_QueueAudio(audio, pcm, (Uint32)pcm_largo);
         }
-        SDL_UpdateTexture(tex, NULL, fb, ancho * 3);
-        SDL_RenderClear(ren);
-        SDL_RenderCopy(ren, tex, NULL, NULL);
+        rellenar_panel(ren, 0, 0, W, H, 10, 12, 18);
+        rellenar_panel(ren, 0, 0, PANEL_IZQ, H - BARRA_H, 17, 21, 31);
+        rellenar_panel(ren, PANEL_IZQ, 0, 2, H - BARRA_H, 55, 70, 95);
+        rellenar_panel(ren, PANEL_IZQ + 2, 0, W - PANEL_IZQ - 2, H - BARRA_H, 7, 9, 15);
+        rellenar_panel(ren, 0, H - BARRA_H, W, BARRA_H, 24, 30, 44);
+        dibujar_parrafo(ren, (const unsigned char *)"POEMA .prs", 10, 14, 10, 240, 20, 1, 110, 150, 190, 0);
+        dibujar_parrafo(ren, (const unsigned char *)"RESULTADO EN VIVO", 17, PANEL_IZQ + 16, 10, 300, 20, 1, 110, 150, 190, 0);
+        if (v->poema.largo == 0) {
+            const char *ayuda = "Escribí un poema en español.\nEnter agrega verso y compila.\nCtrl+L limpia · Ctrl+S guarda · Esc sale.";
+            dibujar_parrafo(ren, (const unsigned char *)ayuda, strlen(ayuda), 14, 40, PANEL_IZQ - 28, H - 90, 2, 82, 94, 116, 0);
+        } else {
+            dibujar_parrafo(ren, v->poema.datos, v->poema.largo, 14, 40, PANEL_IZQ - 28, H - BARRA_H - 54,
+                            2, 226, 232, 242, cursor_visible);
+        }
+        int disp_w = W - PANEL_IZQ - 2;
+        int disp_h = H - BARRA_H;
+        if (v->valido) {
+            int frame = v->mundo.cuadros > 0 ? (cuadro % v->mundo.cuadros) : 0;
+            if (escena_cuadro(&v->mundo, frame, fb) == 0) {
+                SDL_UpdateTexture(tex, NULL, fb, ESCENA_ANCHO * 3);
+                int escala = (disp_w - 24) / ESCENA_ANCHO;
+                int escala_v = (disp_h - 56) / ESCENA_ALTO;
+                if (escala_v < escala) escala = escala_v;
+                if (escala < 1) escala = 1;
+                int dw = ESCENA_ANCHO * escala;
+                int dh = ESCENA_ALTO * escala;
+                SDL_Rect dst = { PANEL_IZQ + 2 + (disp_w - dw) / 2, 34 + (disp_h - 40 - dh) / 2, dw, dh };
+                SDL_RenderCopy(ren, tex, NULL, &dst);
+                SDL_SetRenderDrawColor(ren, 60, 78, 108, 255);
+                SDL_Rect borde = { dst.x - 1, dst.y - 1, dst.w + 2, dst.h + 2 };
+                SDL_RenderDrawRect(ren, &borde);
+            }
+        } else {
+            const char *vacio = "Sin resultado todavía.\nEscribí un poema y presioná Enter.";
+            dibujar_parrafo(ren, (const unsigned char *)vacio, strlen(vacio), PANEL_IZQ + 30, 260,
+                            disp_w - 60, 120, 2, 82, 94, 116, 0);
+        }
+        char barra[640];
+        if (v->poema.largo == 0) snprintf(barra, sizeof barra, "Listo · compilación instantánea · Enter compila");
+        else if (v->ultimo_ok) snprintf(barra, sizeof barra, "OK · %s", v->estado);
+        else snprintf(barra, sizeof barra, "ERROR · %s", v->estado);
+        dibujar_parrafo(ren, (const unsigned char *)barra, strlen(barra), 12, H - BARRA_H + 7, W - 24,
+                        BARRA_H - 10, 1, v->ultimo_ok ? 130 : 255, v->ultimo_ok ? 225 : 130,
+                        v->ultimo_ok ? 165 : 130, 0);
         SDL_RenderPresent(ren);
         cuadro++;
         SDL_Delay(16);
     }
+    SDL_StopTextInput();
     free(pcm);
     free(fb);
     if (audio) SDL_CloseAudioDevice(audio);
@@ -397,7 +773,6 @@ static int ejecutar_sdl(Vivo *v, int hay_archivo, int mostrar) {
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
-    if (mostrar) printf("\n");
     return 0;
 }
 #endif
@@ -406,9 +781,17 @@ int main(int argc, char **argv) {
     const char *archivo = NULL;
     const char *carpeta = NULL;
     int prueba = 0;
+    int auto_cierre = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--prueba") == 0) {
             prueba = 1;
+        } else if (strcmp(argv[i], "--auto-cierre") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "Falta milisegundos después de --auto-cierre.\n");
+                return 2;
+            }
+            auto_cierre = atoi(argv[++i]);
+            if (auto_cierre <= 0) auto_cierre = 1;
         } else if (strcmp(argv[i], "--salida") == 0) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "Falta la carpeta después de --salida.\n");
@@ -416,7 +799,9 @@ int main(int argc, char **argv) {
             }
             carpeta = argv[++i];
         } else if (strcmp(argv[i], "--ayuda") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("Uso: prosodia vivo [archivo.prs] [--salida carpeta] [--prueba]\n");
+            printf("Uso: prosodia vivo [archivo.prs] [--salida carpeta] [--prueba] [--auto-cierre ms]\n");
+            printf("Con ventana SDL: editor de poema a la izquierda y resultado en vivo a la derecha.\n");
+            printf("Enter compila, Ctrl+L limpia, Ctrl+S guarda, Ctrl+V pega, Esc sale.\n");
             return 0;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "Opción desconocida: %s\n", argv[i]);
@@ -455,9 +840,25 @@ int main(int argc, char **argv) {
     if (!usar_sdl && !carpeta) v.carpeta = "salida/vivo";
     int rc;
 #ifdef USAR_SDL
-    if (usar_sdl) rc = ejecutar_sdl(&v, archivo != NULL, 1);
+    if (usar_sdl) {
+        if (archivo) {
+            Buffer datos = {0};
+            if (leer_archivo(archivo, &datos) == 0) {
+                buffer_agregar(&v.poema, datos.datos, datos.largo);
+                buffer_liberar(&datos);
+                if (v.poema.largo > 0) actualizar_desde_datos(&v, v.poema.datos, v.poema.largo, 0);
+            } else {
+                buffer_liberar(&datos);
+                fprintf(stderr, "Vivo: no se pudo leer %s; empezando con editor vacío.\n", archivo);
+                v.ultimo_ok = 0;
+                snprintf(v.estado, sizeof v.estado, "No se pudo leer %s", archivo);
+            }
+        }
+        rc = ejecutar_gui(&v, archivo != NULL, auto_cierre);
+    }
     else rc = ejecutar_consola(&v, archivo != NULL, 1);
 #else
+    (void)auto_cierre;
     rc = ejecutar_consola(&v, archivo != NULL, 1);
 #endif
     buffer_liberar(&v.poema);

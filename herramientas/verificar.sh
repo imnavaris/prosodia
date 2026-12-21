@@ -32,6 +32,10 @@ done
 printf '== vivo y compilar --ver ==\n'
 ./prosodia vivo --prueba ejemplos/torre.prs >/dev/null
 printf 'La torre se desvaneció pudriéndose hasta el infinito.\nAhí fue el mar el culpable.\n' | ./prosodia vivo --prueba >/dev/null
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists sdl2; then
+  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy DISPLAY=:0 ./prosodia vivo ejemplos/torre.prs --auto-cierre 250
+  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy DISPLAY=:0 ./prosodia gui --auto-cierre 250
+fi
 (cd "$tmp" && env -u DISPLAY -u WAYLAND_DISPLAY "$raiz/prosodia" compilar "$raiz/ejemplos/torre.prs" --salida "$tmp/torre-ver" --ver >/dev/null)
 test -s "$tmp/salida/escena/cuadro_000.ppm"
 test -s "$tmp/salida/escena/sonido.wav"

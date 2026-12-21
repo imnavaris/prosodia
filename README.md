@@ -8,7 +8,7 @@ El repositorio también conserva un pequeño compilador autohospedado de 63 vers
 
 - Leer un poema libre en español y analizar qué entidades, acciones y relaciones detecta. Las líneas muy largas se dividen en versos por puntuación.
 - Ejecutarlo para obtener cuadros de imagen y un archivo de audio.
-- Editarlo en vivo con `prosodia vivo`: la ventana, el audio y el análisis cambian al guardar o al escribir versos en la terminal.
+- Editarlo en vivo con `prosodia vivo`: con SDL2 abre una GUI con editor y resultado en dos paneles; sin entorno gráfico usa consola y recarga de archivo.
 - Verificar que dos ejecuciones producen exactamente el mismo resultado.
 - Compilar el poema a un ejecutable autónomo que lleva su plan incorporado, y lanzarlo al terminar con `--ver` o `--juego`.
 - Abrir una ventana con la animación, reproducir el sonido o jugar una escena interactiva.
@@ -78,11 +78,30 @@ Con `--ver`, después de compilar se ejecuta el binario. Si hay entorno gráfico
 
 ```sh
 ./prosodia vivo ejemplos/torre.prs
+./prosodia gui
 ```
 
-`prosodia vivo` abre una ventana SDL2 con la animación y el audio en bucle. Cada vez que guardás cambios en el archivo `.prs`, vuelve a analizar el poema y actualiza la imagen y el sonido sin reiniciar el programa. Si no hay entorno gráfico, trabaja en modo consola: imprime el análisis, la huella del plan y escribe los cuadros y el audio en `salida/vivo/` (o en la carpeta indicada con `--salida`).
+Con SDL2 y entorno gráfico, `prosodia vivo` abre un entorno de live coding con dos paneles dentro de la misma ventana:
 
-También se puede escribir el poema directamente en la terminal:
+- Panel izquierdo: editor del poema en Prosodia. Se escribe directamente en español, con tildes, eñes y signos de puntuación.
+- Panel derecho: resultado en vivo. Al presionar Enter se compila el poema y se muestra la escena animada; el audio se actualiza y se reproduce en bucle.
+- Barra inferior: estado de compilación, cantidad de versos, entidades y acciones, tiempo de análisis y comienzo de la huella del plan. Si hay un error, se muestra el diagnóstico sin perder la última escena válida.
+
+Atajos del editor:
+
+| Tecla | Efecto |
+| --- | --- |
+| `Enter` | Agrega un verso nuevo y compila el poema. |
+| `Backspace` | Borra el último carácter y recompila. |
+| `Tab` | Inserta dos espacios. |
+| `Ctrl+L` | Limpia el poema. |
+| `Ctrl+V` | Pega texto del portapapeles. |
+| `Ctrl+S` | Guarda en el archivo indicado al abrir `prosodia vivo archivo.prs`. |
+| `Esc` | Cierra el entorno. |
+
+El análisis y la actualización de escena toman milisegundos, muy por debajo de un segundo. Para archivos sin entorno gráfico, `prosodia vivo archivo.prs` mantiene el modo consola con recarga automática al guardar cambios, y escribe la escena en `salida/vivo/` (o en la carpeta indicada con `--salida`).
+
+También se puede escribir el poema directamente en la terminal sin entorno gráfico:
 
 ```sh
 ./prosodia vivo
@@ -166,7 +185,7 @@ El archivo usa `mmap` y una tabla hash incorporada, de modo que el programa no r
 | `consola/mundo.c` | Análisis del poema: versos, entidades, acciones, modificadores y causalidad. |
 | `consola/escena.c` | Simulación determinista, dibujo de cuadros, síntesis de audio y escritura de archivos. |
 | `consola/reproductor.c` | Runtime autónomo con salida offline, ventana SDL2, audio y juego. |
-| `consola/vivo.c` | Intérprete live coding: recarga archivo o lee versos por terminal y actualiza escena/audio. |
+| `consola/vivo.c` | Live coding y GUI SDL2 con editor de poema, compilación en vivo, escena, audio y modo consola. |
 | `consola/lengua.c` | Carga del léxico binario, lematización y conteo de sílabas. |
 | `consola/importar.c` | Conversión de un archivo C a un poema literario. |
 | `consola/funciones.c` | Utilidades de archivos, procesos, normalización, SHA-256 y compilación auxiliar. |
@@ -190,7 +209,7 @@ El intérprete de planes de `nucleo/interprete/plan.prs` se compila con el compi
 - El análisis léxico y semántico, y el dibujo de píxeles y audio, están implementados en C11.
 - La capa de ejecución de planes está implementada en Prosodia y compilada por el núcleo autohospedado.
 - Los ejecutables autónomos dependen de SDL2 en tiempo de ejecución para ventana y audio; el modo offline no lo necesita.
-- El modo ventana está pensado para uso local. No hay editor en vivo ni reproducción fuera de SDL2.
+- El modo ventana está pensado para uso local. La GUI y el live coding requieren SDL2; el modo consola y offline funcionan sin SDL2.
 - No se ejecuta el código producido por las mutaciones de prueba. Las pruebas reducen riesgo, pero no demuestran ausencia total de errores.
 
 ## Atribución de datos

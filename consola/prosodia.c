@@ -227,7 +227,8 @@ static int empaquetar_nativo(const char *raiz, const Mundo *m, const char *desti
 int main(int argc, char **argv) {
     char raiz[PATH_MAX];
     obtener_raiz(raiz, sizeof raiz);
-    if (argc >= 2 && (strcmp(argv[1], "vivo") == 0 || strcmp(argv[1], "live") == 0)) {
+    if (argc >= 2 && (strcmp(argv[1], "vivo") == 0 || strcmp(argv[1], "live") == 0 ||
+                      strcmp(argv[1], "gui") == 0)) {
         char programa[PATH_MAX];
         int n = snprintf(programa, sizeof programa, "%s/binarios/vivo", raiz);
         if (n < 0 || (size_t)n >= sizeof programa) {
@@ -248,6 +249,7 @@ int main(int argc, char **argv) {
         printf("Prosodia %s\n", PROSODIA_VERSION);
         printf("Uso: ./prosodia verificar|compilar|ejecutar|determinismo|medir|analizar|huella archivo.prs\n");
         printf("     ./prosodia vivo [archivo.prs] [--salida carpeta] [--prueba]\n");
+        printf("     ./prosodia gui [archivo.prs]\n");
         printf("     ./prosodia poema archivo.c [--salida archivo.prs]\n");
         printf("     ./prosodia vocabulario\n");
         printf("     ./prosodia version\n");
