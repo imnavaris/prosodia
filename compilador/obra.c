@@ -16,7 +16,6 @@ static uint32_t h32(uint32_t x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca6
 static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; return e->s=x; }
 static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
 static float cl(float v,float a,float b){ return v<a?a:(v>b?b:v); }
-static int eq(const char*a,const char*b){ return strcmp(a,b)==0; }
 static int dentro(E *e,int x,int y){ return (unsigned)x<(unsigned)e->an && (unsigned)y<(unsigned)e->al; }
 static void pxpon(E *e,int x,int y,int r,int g,int b,int a){ unsigned char *q; if(!dentro(e,x,y)||a<=0) return; if(a>100) a=100; q=e->px+(y*e->an+x)*3; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
 static void pon(E *e,int x,int y,int r,int g,int b,int a){ int jx=((int)(h32((uint32_t)(x*73856093u)^(uint32_t)(y*19349663u)^e->s)&3u)-1); int jy=((int)(h32((uint32_t)(x*19349663u)^(uint32_t)(y*83492791u)^e->s^1u)&3u)-1); float caos=e->es.caos*2.0f; int sx=(int)((x-e->cx)*e->z+e->an/2 + e->ox)+jx+(int)(caos*((int)(h32((uint32_t)x*13u^ (uint32_t)y*7u^e->s)&7u)-3)); int sy=(int)((y-e->cy)*e->z+e->al/2 + e->oy)+jy; if(a>4 && (h32((uint32_t)(x*13+y*7)^e->s)&7u)==0) a-=2; pxpon(e,sx,sy,r,g,b,a); }
@@ -48,8 +47,13 @@ static void paleta_dom(E *e,int dom,int idx,int *r,int *g,int *b){
     }
 }
 
+static unsigned char *fondo_px=0; static int fan=0,fal=0; static uint32_t fbase=0; static int ftop1=-1,ftop2=-1;
 static void fondo(E *e){
     int x,y,r1,g1,b1,r2,g2,b2;
+    size_t n=(size_t)e->an*(size_t)e->al*3;
+    if(fondo_px && fan==e->an && fal==e->al && fbase==e->base && ftop1==e->top1 && ftop2==e->top2){
+        memcpy(e->px,fondo_px,n); return;
+    }
     paleta_dom(e,e->top1,0,&r1,&g1,&b1);
     paleta_dom(e,e->top2,1,&r2,&g2,&b2);
     for(y=0;y<e->al;y++) for(x=0;x<e->an;x++){
@@ -61,26 +65,38 @@ static void fondo(E *e){
         int b=(int)(b1*(1.0f-m)*0.45f + b2*m*0.35f + 22*n);
         pxpon(e,x,y,(int)cl((float)r,0,255),(int)cl((float)g,0,255),(int)cl((float)b,0,255),100);
     }
+    free(fondo_px);
+    fondo_px=(unsigned char*)malloc(n);
+    if(fondo_px){ memcpy(fondo_px,e->px,n); fan=e->an; fal=e->al; fbase=e->base; ftop1=e->top1; ftop2=e->top2; }
 }
-
-static void aplicar_estilo(E *e,const char*w){
-    if(eq(w,"acuarela")){ e->es.modo=1; e->es.niebla=cl(e->es.niebla+.08f,0,1); }
-    if(eq(w,"óleo")||eq(w,"oleo")){ e->es.modo=4; e->es.tinta=cl(e->es.tinta+.2f,0,1); }
-    if(eq(w,"tinta")){ e->es.modo=2; e->es.tinta=cl(e->es.tinta+.3f,0,1); }
-    if(eq(w,"neón")||eq(w,"neon")){ e->es.modo=3; e->es.energia=cl(e->es.energia+.3f,0,2); }
-    if(eq(w,"bruma")||eq(w,"niebla")){ e->es.niebla=cl(e->es.niebla+.25f,0,1); }
-    if(eq(w,"oscuro")||eq(w,"oscuridad")||eq(w,"sombras")) e->o+=.12f;
-    if(eq(w,"brillante")||eq(w,"luz")) e->l+=.12f;
-    if(eq(w,"caos")) e->es.caos=cl(e->es.caos+.25f,0,1);
-    if(eq(w,"calma")||eq(w,"quieto")||eq(w,"quieta")) e->es.calma=cl(e->es.calma+.25f,0,1);
-    if(eq(w,"rápido")||eq(w,"rapido")||eq(w,"veloz")) e->es.energia=cl(e->es.energia+.25f,0,2);
-    if(eq(w,"lento")||eq(w,"lenta")) e->es.calma=cl(e->es.calma+.15f,0,1);
-}
-
-static int es_oscura(const char*w){ return eq(w,"miedo")||eq(w,"temor")||eq(w,"pavor")||eq(w,"oscuridad")||eq(w,"oscuro")||eq(w,"sombra")||eq(w,"sombras")||eq(w,"noche")||eq(w,"muerte")||eq(w,"vacío")||eq(w,"vacio"); }
-static int es_mov(const char*w){ return eq(w,"baila")||eq(w,"bailar")||eq(w,"danza")||eq(w,"correr")||eq(w,"corre")||eq(w,"vuela")||eq(w,"volar")||eq(w,"gira")||eq(w,"mover")||eq(w,"movimiento")||eq(w,"propaga")||eq(w,"cae")||eq(w,"salta")||eq(w,"tiembla")||eq(w,"temblar"); }
 
 typedef struct { float valencia,energia,temperatura,rugosidad,ritmo,simetria,densidad; } Rasgo;
+static void paleta_palabra(rasgos_poeticos r,Rasgo g,uint32_t h,int *rr,int *rg,int *rb){
+    int v=(int)((h>>3)&0x3f), w2=(int)((h>>9)&0x1f);
+    int R_=140,G_=130,B_=155;
+    switch(r.dominio){
+        case DOMINIO_AGUA: R_=35; G_=120; B_=190; break;
+        case DOMINIO_FUEGO: R_=225; G_=95; B_=30; break;
+        case DOMINIO_AIRE: R_=175; G_=210; B_=235; break;
+        case DOMINIO_TIERRA: R_=110; G_=95; B_=55; break;
+        case DOMINIO_LUZ: R_=245; G_=235; B_=170; break;
+        case DOMINIO_SOMBRA: R_=28; G_=24; B_=52; break;
+        case DOMINIO_CUERPO: R_=215; G_=165; B_=135; break;
+        case DOMINIO_EMOCION: R_=205; G_=80; B_=125; break;
+        case DOMINIO_MOVIMIENTO: R_=245; G_=200; B_=80; break;
+        case DOMINIO_TIEMPO: R_=145; G_=150; B_=185; break;
+        case DOMINIO_SONIDO: R_=130; G_=190; B_=215; break;
+        case DOMINIO_FORMA: R_=185; G_=185; B_=195; break;
+        case DOMINIO_VIDA: R_=75; G_=175; B_=90; break;
+        case DOMINIO_MUERTE: R_=40; G_=32; B_=48; break;
+        default: break;
+    }
+    R_=(int)cl(R_+g.temperatura*30+v*0.4f+w2*0.5f,0,255);
+    G_=(int)cl(G_+g.valencia*18+v*0.25f,0,255);
+    B_=(int)cl(B_-g.temperatura*25+v*0.3f,0,255);
+    *rr=R_; *rg=G_; *rb=B_;
+}
+
 static Rasgo rasgos(const char*w,rasgos_poeticos r){
     Rasgo g; uint32_t h=2166136261u; int n=0,vocal=0,aguda=0,suave=0;
     memset(&g,0,sizeof(g));
@@ -102,36 +118,47 @@ static Rasgo rasgos(const char*w,rasgos_poeticos r){
 
 static void mutar_estado(E *e,rasgos_poeticos r,const char*w){
     Rasgo g=rasgos(w,r);
+    switch(r.efecto){
+        case EF_LUZ: e->l+=.10f+g.valencia*0.01f; break;
+        case EF_OSCURO: e->o+=.10f; e->es.niebla=cl(e->es.niebla+.03f,0,1); break;
+        case EF_CALMA: e->es.calma=cl(e->es.calma+.20f,0,1); break;
+        case EF_CAOS: e->es.caos=cl(e->es.caos+.22f,0,1); break;
+        case EF_ENERGIA: e->es.energia=cl(e->es.energia+.22f,0,2); break;
+        case EF_NIEBLA: e->es.niebla=cl(e->es.niebla+.22f,0,1); break;
+        case EF_ACUARELA: e->es.modo=1; e->es.niebla=cl(e->es.niebla+.08f,0,1); break;
+        case EF_TINTA: e->es.modo=2; e->es.tinta=cl(e->es.tinta+.3f,0,1); break;
+        case EF_NEON: e->es.modo=3; e->es.energia=cl(e->es.energia+.3f,0,2); break;
+        case EF_OLEO: e->es.modo=4; e->es.tinta=cl(e->es.tinta+.2f,0,1); break;
+        case EF_CICLO: e->es.energia=cl(e->es.energia+.08f,0,2); break;
+        case EF_DERIVA: e->es.energia=cl(e->es.energia+.10f+g.energia*0.05f,0,2); break;
+        default: break;
+    }
     if(r.dominio==DOMINIO_LUZ) e->l+=.03f+g.valencia*0.01f;
     if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE) e->o+=.04f-g.valencia*0.01f;
-    if(r.dominio==DOMINIO_FUEGO){ e->l+=.015f+g.temperatura*0.01f; e->es.caos+=.005f+g.rugosidad*0.01f; }
+    if(r.dominio==DOMINIO_FUEGO){ e->l+=.015f+g.temperatura*0.01f; e->es.caos=cl(e->es.caos+.005f+g.rugosidad*0.01f,0,1); }
     if(r.dominio==DOMINIO_AGUA) e->es.niebla=cl(e->es.niebla+.01f+g.simetria*0.01f,0,1);
     if(r.dominio==DOMINIO_AIRE) e->v+=.15f+g.energia*0.1f;
     if(r.dominio==DOMINIO_MOVIMIENTO) e->es.energia=cl(e->es.energia+.08f+g.energia*0.08f,0,2);
     if(r.dominio==DOMINIO_EMOCION) e->es.caos=cl(e->es.caos+.01f+g.rugosidad*0.02f,0,1);
     if(r.clase==CLASE_VERBO) e->es.energia=cl(e->es.energia+.04f,0,2);
     if(r.numero==NUMERO_PLURAL) e->z*=0.997f;
-    if(es_oscura(w)){ e->o+=.035f; e->es.niebla=cl(e->es.niebla+.02f,0,1); }
-    if(es_mov(w)) e->es.energia=cl(e->es.energia+.10f+g.energia*0.05f,0,2);
-    if(eq(w,"azar")||eq(w,"azaroso")) e->es.caos=cl(e->es.caos+.18f,0,1);
-    if(eq(w,"propaga")||eq(w,"propagar")) e->es.energia=cl(e->es.energia+.08f,0,2);
 }
 
 static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
     Rasgo g=rasgos(w,r);
+    uint32_t h=2166136261u; const char *pw;
+    for(pw=w;*pw;pw++){ h^=(unsigned char)*pw; h*=16777619u; }
     int i,c=1+r.intensidad+(r.numero==NUMERO_PLURAL?2:0)+(int)(g.densidad*2.0f);
-    uint32_t h=h32((uint32_t)idx*2654435761u ^ e->base ^ (uint32_t)r.dominio*97u);
     float fase=(float)e->tick*(0.04f+g.ritmo*0.08f) + (float)idx*0.3f;
+    int pr,pg,pb;
+    paleta_palabra(r,g,h,&pr,&pg,&pb);
+    if(r.efecto==EF_OSCURO||r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ pr=(pr*30)/100; pg=(pg*30)/100; pb=(pb*45+40)/100; }
     for(i=0;i<c;i++){
-        int pr,pg,pb; float x,y,vx,vy,rad,rad2; int forma;
-        paleta_dom(e,r.dominio,idx,&pr,&pg,&pb);
+        float x,y,vx,vy,rad,rad2; int forma;
         x=rf(e,40,(float)e->an-40); y=rf(e,40,(float)e->al-40);
         vx=rf(e,-1.2f,1.2f)*(0.6f+g.energia+e->es.energia-e->es.calma*0.5f); vy=rf(e,-1.0f,1.0f)*(0.6f+g.energia+e->es.energia-e->es.calma*0.5f);
         rad=(8+rf(e,0,28)+r.intensidad*6)*(0.7f+g.densidad*0.6f); rad2=rad*(0.25f+g.rugosidad*0.8f+((h>>(i&7))&7u)*0.04f);
         forma=(int)((h>>((i*3)&15))%5u);
-        if(g.temperatura>0.3f){ pr=(int)cl(pr+g.temperatura*35,0,255); pb=(int)cl(pb-g.temperatura*20,0,255); }
-        if(g.temperatura<-0.3f){ pb=(int)cl(pb-g.temperatura*35,0,255); pr=(int)cl(pr+g.temperatura*20,0,255); }
-        if(es_oscura(w)){ pr=(pr*30)/100; pg=(pg*30)/100; pb=(pb*45+40)/100; }
         if(r.dominio==DOMINIO_AGUA){ y=rf(e,e->al*0.35f,(float)e->al-30); vx=rf(e,-2.2f,2.2f); vy=rf(e,-.2f,.2f); forma=2; }
         else if(r.dominio==DOMINIO_FUEGO){ y=rf(e,e->al*0.25f,(float)e->al-40); vy=rf(e,-2.5f,-.3f)-e->es.energia*.3f; forma=4; }
         else if(r.dominio==DOMINIO_AIRE){ y=rf(e,20,e->al*0.7f); vx=rf(e,.4f,2.2f); vy=rf(e,-.2f,.2f); forma=2; }
@@ -140,11 +167,10 @@ static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
         else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ y=rf(e,e->al*0.25f,(float)e->al-20); forma=0; }
         else if(r.dominio==DOMINIO_MOVIMIENTO){ forma=2; vx=rf(e,-3.5f,3.5f); vy=rf(e,-2.0f,2.0f); }
         else if(r.dominio==DOMINIO_FORMA){ forma=r.clase==CLASE_VERBO?2:(r.clase==CLASE_ADJETIVO?1:3); }
-        if(eq(w,"propaga")||eq(w,"propagar")){ rad*=1.5f; forma=4; }
-        if(eq(w,"invita")||eq(w,"invitar")){ x=e->an*0.5f+rf(e,-120,120); y=e->al*0.5f+rf(e,-80,80); forma=1; }
-        if(eq(w,"azar")||eq(w,"azaroso")||eq(w,"caos")){ vx*=2.2f; vy*=2.2f; forma=4; }
-        if(eq(w,"existe")||eq(w,"existir")){ x=e->an*0.5f+rf(e,-60,60); y=e->al*0.5f+rf(e,-60,60); forma=0; rad*=1.2f; }
-        if(es_mov(w)) forma=2;
+        if(r.efecto==EF_CICLO){ rad*=1.5f; forma=4; }
+        if(r.efecto==EF_CENTRO){ x=e->an*0.5f+rf(e,-90,90); y=e->al*0.5f+rf(e,-60,60); forma=1; rad*=1.2f; }
+        if(r.efecto==EF_CAOS){ vx*=2.2f; vy*=2.2f; forma=4; }
+        if(r.dominio==DOMINIO_MOVIMIENTO||r.efecto==EF_DERIVA) forma=2;
         /* campo de interferencia */
         { float onda=sinf(fase+i*0.7f + x*0.01f*g.ritmo) + cosf(fase*0.8f+i*0.5f + y*0.01f*g.ritmo);
           x+=onda*18.0f*(0.3f+g.energia);
@@ -277,7 +303,6 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     fondo(e);
     for(i=0;i<e->opn;i++){
         if(e->ops[i].pausa){ int pasos=e->ops[i].pausa==3?8:(e->ops[i].pausa==2?5:2); for(int k=0;k<pasos;k++){ paso(e); dib(e); } continue; }
-        aplicar_estilo(e,e->ops[i].w);
         mutar_estado(e,e->ops[i].r,e->ops[i].w);
         escena(e,e->ops[i].r,e->ops[i].w,i);
         for(int k=0;k<3+(i%2);k++){ paso(e); dib(e); }
@@ -342,7 +367,7 @@ int obra_generar_desde_ir(const unsigned char *ir,size_t n,const char *salida,in
     elegir_topes(&e); fondo(&e);
     for(i=0;i<(uint32_t)e.opn;i++){
         if(e.ops[i].pausa){ int pasos=e.ops[i].pausa==3?8:(e.ops[i].pausa==2?5:2); for(int k=0;k<pasos;k++){ paso(&e); dib(&e);} continue; }
-        aplicar_estilo(&e,e.ops[i].w); mutar_estado(&e,e.ops[i].r,e.ops[i].w); escena(&e,e.ops[i].r,e.ops[i].w,(int)i);
+        mutar_estado(&e,e.ops[i].r,e.ops[i].w); escena(&e,e.ops[i].r,e.ops[i].w,(int)i);
         for(int k=0;k<3+((int)i%2);k++){ paso(&e); dib(&e); }
     }
     e.ox = sinf((float)tick*0.05f)*(8.0f+e.es.energia*10.0f); e.oy = cosf((float)tick*0.035f)*(5.0f+e.es.energia*8.0f); e.v += (float)(tick%30)*0.01f*e.es.energia;
