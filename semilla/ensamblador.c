@@ -190,48 +190,25 @@ static int palabra_numero(const u8 *s, u32 n, u64 *v) {
     return 0;
 }
 static int entero(const u8 *s, u32 ini, u32 fin, u64 *v) {
-    u64 r = 0;
-    u32 i;
-    u64 total = 0;
-    u64 actual = 0;
-    int vio = 0;
-    int hay_digitos = 1;
+    u64 r=0,total=0,actual=0; u32 i=ini; int vio=0, hay=1;
     if (ini >= fin) return 0;
-    for (i = ini; i < fin; i++) {
-        if (s[i] < '0' || s[i] > '9') { hay_digitos = 0; break; }
-        r = r * 10 + (u64)(s[i] - '0');
-    }
-    if (hay_digitos) { *v = r; return 1; }
-    i = ini;
+    for (i=ini;i<fin;i++){ if(s[i]<'0'||s[i]>'9'){ hay=0; break; } r=r*10+(u64)(s[i]-'0'); }
+    if (hay) { *v=r; return 1; }
+    i=ini;
     while (i < fin) {
-        u32 j = i;
-        u64 p = 0;
-        while (j < fin && s[j] != ' ' && s[j] != '\t') j++;
-        if (j > i) {
-            if (!(j - i == 1 && s[i] == 'y')) {
-                if (!palabra_numero(s + i, j - i, &p)) return 0;
-                vio = 1;
-                if (p == 1000) {
-                    if (actual == 0) actual = 1;
-                    total += actual * 1000;
-                    actual = 0;
-                } else if (p == 100 && actual == 0) {
-                    actual = 100;
-                } else if (p >= 100 && actual == 0) {
-                    actual = p;
-                } else if (p >= 100 && actual < 100) {
-                    actual += p;
-                } else {
-                    actual += p;
-                }
-            }
+        u32 j=i; u64 p=0; while (j<fin && s[j]!=' ' && s[j]!='\t') j++;
+        if (j>i && !(j-i==1 && s[i]=='y')) {
+            if (!palabra_numero(s+i,j-i,&p)) return 0;
+            vio=1;
+            if (p==1000){ if(actual==0) actual=1; total+=actual*1000; actual=0; }
+            else if (p==100 && actual==0) actual=100;
+            else if (p>=100) actual += p;
+            else actual += p;
         }
-        i = j;
-        while (i < fin && (s[i] == ' ' || s[i] == '\t')) i++;
+        i=j; while (i<fin && (s[i]==' '||s[i]=='\t')) i++;
     }
-    if (!vio) return 0;
-    *v = total + actual;
-    return 1;
+    if(!vio) return 0;
+    *v=total+actual; return 1;
 }
 typedef struct {
     u8 nombre[MAX_NOMBRE];
@@ -586,85 +563,30 @@ static void escribir_num_vm(u64 v) {
     sys3(1, 1, (i64)sal, k);
 }
 static int ejecutar(const u8 *bc, u32 n) {
-    u64 sp = 0;
-    u32 pc = 0;
-    u32 pasos = 0;
-    u32 profundidad = 0;
-    u32 tex_pool = 0xE00000u;
-    u64 arena = ARENA_BASE;
+    u64 sp=0, arena=ARENA_BASE; u32 pc=0, pasos=0, profundidad=0, tex_pool=0xE00000u;
+#define U32() (pc+4>n?0:(dir=(u32)bc[pc]|((u32)bc[pc+1]<<8)|((u32)bc[pc+2]<<16)|((u32)bc[pc+3]<<24),pc+=4,1))
+#define BINOP(expr) do{ b=pop(&sp); a=pop(&sp); push(&sp,(expr)); }while(0)
     while (pc < n) {
-        u8 op = bc[pc++];
-        u64 a, b, r;
-        u32 dir;
+        u8 op=bc[pc++]; u64 a,b,r; u32 dir;
         switch (op) {
-            case OP_NADA: push(&sp, 0); break;
-            case OP_NUMERO:
-                if (pc + 8 > n) return 0;
-                a = 0;
-                { int k; for (k = 0; k < 8; k++) a |= ((u64)bc[pc + k]) << (8 * k); }
-                pc += 8;
-                push(&sp, a);
-                break;
-            case OP_LETRA:
-                if (pc >= n) return 0;
-                push(&sp, bc[pc++]);
-                break;
-            case OP_COPIA: a = pop(&sp); push(&sp, a); push(&sp, a); break;
+            case OP_NADA: push(&sp,0); break;
+            case OP_NUMERO: if(pc+8>n) return 0; a=0; for(int k=0;k<8;k++) a|=((u64)bc[pc+k])<<(8*k); pc+=8; push(&sp,a); break;
+            case OP_LETRA: if(pc>=n) return 0; push(&sp,bc[pc++]); break;
+            case OP_COPIA: a=pop(&sp); push(&sp,a); push(&sp,a); break;
             case OP_OLVIDA: pop(&sp); break;
-            case OP_CAMBIA: a = pop(&sp); b = pop(&sp); push(&sp, a); push(&sp, b); break;
-            case OP_SUMA: b = pop(&sp); a = pop(&sp); push(&sp, a + b); break;
-            case OP_RESTA: b = pop(&sp); a = pop(&sp); push(&sp, a - b); break;
-            case OP_MULTIPLICA: b = pop(&sp); a = pop(&sp); push(&sp, a * b); break;
-            case OP_DIVIDE: b = pop(&sp); a = pop(&sp); push(&sp, b == 0 ? 0 : a / b); break;
-            case OP_MODULO: b = pop(&sp); a = pop(&sp); push(&sp, b == 0 ? 0 : a % b); break;
-            case OP_COMPARA:
-                b = pop(&sp); a = pop(&sp);
-                push(&sp, a < b ? (u64)-1 : (a > b ? 1 : 0));
-                break;
-            case OP_TRAE:
-                a = pop(&sp);
-                if (a + 8 <= MAX_MEMORIA) {
-                    u64 v = 0; int k;
-                    for (k = 0; k < 8; k++) v |= ((u64)((u8 *)memoria)[a + k]) << (8 * k);
-                    push(&sp, v);
-                } else push(&sp, 0);
-                break;
-            case OP_GUARDA:
-                a = pop(&sp); b = pop(&sp);
-                if (a + 8 <= MAX_MEMORIA) {
-                    int k;
-                    for (k = 0; k < 8; k++) ((u8 *)memoria)[a + k] = (u8)((b >> (8 * k)) & 255);
-                }
-                break;
-            case OP_SALTA:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc = dir;
-                break;
-            case OP_SALTA_CERO:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                a = pop(&sp);
-                if (a != 0) pc = dir;
-                break;
-            case OP_LLAMA:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                if (profundidad >= 4096) {
-                    push(&sp, 0);
-                    break;
-                }
-                push(&sp, (u64)pc);
-                profundidad++;
-                pc = dir;
-                break;
-            case OP_VUELVE:
-                a = pop(&sp);
-                if (profundidad > 0) profundidad--;
-                pc = (u32)a;
-                break;
+            case OP_CAMBIA: a=pop(&sp); b=pop(&sp); push(&sp,a); push(&sp,b); break;
+            case OP_SUMA: BINOP(a+b); break;
+            case OP_RESTA: BINOP(a-b); break;
+            case OP_MULTIPLICA: BINOP(a*b); break;
+            case OP_DIVIDE: BINOP(b? a/b:0); break;
+            case OP_MODULO: BINOP(b? a%b:0); break;
+            case OP_COMPARA: b=pop(&sp); a=pop(&sp); push(&sp,a<b?(u64)-1:(a>b?1:0)); break;
+            case OP_TRAE: a=pop(&sp); push(&sp, memoria_leer(a)); break;
+            case OP_GUARDA: a=pop(&sp); b=pop(&sp); memoria_escribir(a,b); break;
+            case OP_SALTA: if(!U32()) return 0; pc=dir; break;
+            case OP_SALTA_CERO: if(!U32()) return 0; a=pop(&sp); if(a!=0) pc=dir; break;
+            case OP_LLAMA: if(!U32()) return 0; if(profundidad>=4096){ push(&sp,0); break; } push(&sp,(u64)pc); profundidad++; pc=dir; break;
+            case OP_VUELVE: a=pop(&sp); if(profundidad>0) profundidad--; pc=(u32)a; break;
             case OP_SISTEMA:
                 if (pc >= n) return 0;
                 b = bc[pc++];
@@ -676,68 +598,17 @@ static int ejecutar(const u8 *bc, u32 n) {
                   r = (u64)sys3((i64)b, (i64)a, (i64)x, (i64)y); }
                 push(&sp, r);
                 break;
-            case OP_GUARDA_NOMBRE:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                a = pop(&sp);
-                memoria_escribir(NOMBRES_BASE + (u64)dir * 8, a);
-                break;
-            case OP_TRAE_NOMBRE:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                push(&sp, memoria_leer(NOMBRES_BASE + (u64)dir * 8));
-                break;
-            case OP_TRAE_BYTE:
-                a = pop(&sp);
-                push(&sp, a < MAX_MEMORIA ? (u64)((u8 *)memoria)[a] : 0);
-                break;
-            case OP_GUARDA_BYTE:
-                a = pop(&sp);
-                b = pop(&sp);
-                if (a < MAX_MEMORIA) ((u8 *)memoria)[a] = (u8)(b & 255);
-                break;
-            case OP_SALTA_CERO_ES:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                a = pop(&sp);
-                if (a == 0) pc = dir;
-                break;
-            case OP_ESCRIBE_NUM:
-                a = pop(&sp);
-                escribir_num_vm(a);
-                break;
-            case OP_ESCRIBE_SALTO:
-                { u8 nl = '\n'; sys3(1, 1, (i64)&nl, 1); }
-                break;
-            case OP_ESCRIBE_CHAR:
-                a = pop(&sp);
-                { u8 ch = (u8)(a & 255); sys3(1, 1, (i64)&ch, 1); }
-                break;
-            case OP_LEE_NUM:
-                a = 0;
-                if (leer_num_vm(&a)) return 1;
-                push(&sp, a);
-                break;
-            case OP_LEE_SIGNO:
-                a = 0;
-                if (leer_signo_vm(&a)) return 1;
-                push(&sp, a);
-                break;
-            case OP_TEXTO:
-                if (pc + 4 > n) return 0;
-                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
-                pc += 4;
-                if (pc + dir > n) return 0;
-                if (tex_pool + dir + 1 > MAX_MEMORIA) { push(&sp, 0); pc += dir; break; }
-                for (a = 0; a < dir; a++) ((u8 *)memoria)[tex_pool + a] = bc[pc + a];
-                ((u8 *)memoria)[tex_pool + dir] = 0;
-                push(&sp, tex_pool);
-                tex_pool += dir + 1;
-                pc += dir;
-                break;
+            case OP_GUARDA_NOMBRE: if(!U32()) return 0; a=pop(&sp); memoria_escribir(NOMBRES_BASE + (u64)dir * 8, a); break;
+            case OP_TRAE_NOMBRE: if(!U32()) return 0; push(&sp, memoria_leer(NOMBRES_BASE + (u64)dir * 8)); break;
+            case OP_TRAE_BYTE: a=pop(&sp); push(&sp, a<MAX_MEMORIA ? (u64)((u8 *)memoria)[a] : 0); break;
+            case OP_GUARDA_BYTE: a=pop(&sp); b=pop(&sp); if(a<MAX_MEMORIA) ((u8 *)memoria)[a]=(u8)(b&255); break;
+            case OP_SALTA_CERO_ES: if(!U32()) return 0; a=pop(&sp); if(a==0) pc=dir; break;
+            case OP_ESCRIBE_NUM: a=pop(&sp); escribir_num_vm(a); break;
+            case OP_ESCRIBE_SALTO: { u8 nl='\n'; sys3(1,1,(i64)&nl,1); } break;
+            case OP_ESCRIBE_CHAR: a=pop(&sp); { u8 ch=(u8)(a&255); sys3(1,1,(i64)&ch,1); } break;
+            case OP_LEE_NUM: a=0; if(leer_num_vm(&a)) return 1; push(&sp,a); break;
+            case OP_LEE_SIGNO: a=0; if(leer_signo_vm(&a)) return 1; push(&sp,a); break;
+            case OP_TEXTO: if(!U32()) return 0; if(pc+dir>n) return 0; if(tex_pool+dir+1>MAX_MEMORIA){ push(&sp,0); pc+=dir; break; } for(a=0;a<dir;a++) ((u8*)memoria)[tex_pool+a]=bc[pc+a]; ((u8*)memoria)[tex_pool+dir]=0; push(&sp,tex_pool); tex_pool+=dir+1; pc+=dir; break;
             case OP_VOCES: {
                 u64 x = pop(&sp), y = pop(&sp);
                 push(&sp, voz_igual(x, y) ? 0 : 1);
