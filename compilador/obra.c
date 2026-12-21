@@ -225,9 +225,14 @@ static int guardar_png(E *e,const char *ruta){
     return 0;
 }
 
+static int es_png(const char *ext){
+    const char *p=ext+1;
+    if((*p=='P'||*p=='p')&&(*(++p)=='N'||*p=='n')&&(*(++p)=='G'||*p=='g')&&*(++p)==0) return 1;
+    return 0;
+}
 static int guardar(E *e,const char *ruta){
     const char *ext=strrchr(ruta,'.');
-    if(ext && strcmp(ext,".png")==0) return guardar_png(e,ruta);
+    if(ext && es_png(ext)) return guardar_png(e,ruta);
     FILE *f=fopen(ruta,"wb"); int y; if(!f) return -1;
     fprintf(f,"P6\n%d %d\n255\n",e->an,e->al);
     for(y=0;y<e->al;y++){ if(fwrite(e->px+(size_t)y*(size_t)e->an*3,1,(size_t)e->an*3,f)!=(size_t)e->an*3){ fclose(f); return -1; } }

@@ -257,7 +257,7 @@ static void servir_vivo(void){
 int main(int argc, char **argv) {
     const char *entrada = NULL;
     const char *salida = "obra.ppm";
-    int i, an=768, al=512, azar=0; unsigned int semilla=0;
+    int i, an=768, al=512, azar=0, o_visto=0; unsigned int semilla=0;
     if (argc < 2) {
         fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|vivo|version> poema.prs [-o salida] [-s 768x512] [-r semilla] [-a]\n");
         return 1;
@@ -267,11 +267,10 @@ int main(int argc, char **argv) {
         return 0;
     }
     for (i = 2; i < argc; i++) {
-        if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) salida = argv[++i];
+        if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) { salida = argv[++i]; o_visto=1; }
         else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) { if(sscanf(argv[++i], "%dx%d", &an, &al) != 2){ fprintf(stderr, "Tamano invalido\n"); return 1; } }
         else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc) semilla = (unsigned int)strtoul(argv[++i], NULL, 10);
         else if (strcmp(argv[i], "-a") == 0 || strcmp(argv[i], "--azar") == 0) azar = 1;
-        else if (strcmp(argv[i], "--ops") == 0) { }
         else if (!entrada) entrada = argv[i];
     }
     if (strcmp(argv[1], "ejecutar") == 0) {
@@ -280,8 +279,7 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "compilar") == 0 || strcmp(argv[1], "empaquetar") == 0) {
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        if (strcmp(argv[1], "compilar") == 0 && argc < 4) salida = "obra";
-        if (strcmp(argv[1], "empaquetar") == 0 && !salida) salida = "obra";
+        if (!o_visto) salida = "obra";
         return compilar_a_archivo(entrada, salida);
     }
     if (strcmp(argv[1], "analizar") == 0) {
