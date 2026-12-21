@@ -719,7 +719,6 @@ static int ejecutar_gui(Vivo *v, int hay_archivo, int auto_cierre) {
         }
         if (v->version != version_audio) {
             version_audio = v->version;
-            audio_t = 0.0;
             if (audio) SDL_ClearQueuedAudio(audio);
         }
         if (audio && v->valido && v->mundo.cantidad_entidades > 0) {
