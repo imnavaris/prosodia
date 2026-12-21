@@ -31,6 +31,7 @@ rm -f /tmp/prosodia-esperado-$$
 ./pruebas/aplicaciones/obra.sh
 ./pruebas/aplicaciones/compilar_obra.sh
 ./pruebas/aplicaciones/estado.sh
+./pruebas/aplicaciones/tick.sh
 
 ./prosodia ejecutar ejemplos/poema.prs -o /tmp/prosodia-det-$$.ppm
 test -s /tmp/prosodia-det-$$.ppm

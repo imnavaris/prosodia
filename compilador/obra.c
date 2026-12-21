@@ -83,7 +83,7 @@ static void aplicar_estilo(E *e,const char*w){
 }
 
 static int es_oscura(const char*w){ return eq(w,"miedo")||eq(w,"temor")||eq(w,"pavor")||eq(w,"oscuridad")||eq(w,"oscuro")||eq(w,"sombra")||eq(w,"sombras")||eq(w,"noche")||eq(w,"muerte")||eq(w,"vacío")||eq(w,"vacio"); }
-static int es_mov(const char*w){ return eq(w,"baila")||eq(w,"bailar")||eq(w,"danza")||eq(w,"correr")||eq(w,"corre")||eq(w,"vuela")||eq(w,"volar")||eq(w,"gira")||eq(w,"mover")||eq(w,"movimiento")||eq(w,"propaga")||eq(w,"cae")||eq(w,"salta"); }
+static int es_mov(const char*w){ return eq(w,"baila")||eq(w,"bailar")||eq(w,"danza")||eq(w,"correr")||eq(w,"corre")||eq(w,"vuela")||eq(w,"volar")||eq(w,"gira")||eq(w,"mover")||eq(w,"movimiento")||eq(w,"propaga")||eq(w,"cae")||eq(w,"salta")||eq(w,"tiembla")||eq(w,"temblar"); }
 
 static void mutar_estado(E *e,rasgos_poeticos r,const char*w){
     if(r.dominio==DOMINIO_LUZ) e->l+=.03f;
@@ -97,6 +97,8 @@ static void mutar_estado(E *e,rasgos_poeticos r,const char*w){
     if(r.numero==NUMERO_PLURAL) e->z*=0.997f;
     if(es_oscura(w)){ e->o+=.035f; e->es.niebla=cl(e->es.niebla+.02f,0,1); }
     if(es_mov(w)) e->es.energia=cl(e->es.energia+.12f,0,2);
+    if(eq(w,"azar")||eq(w,"azaroso")) e->es.caos=cl(e->es.caos+.18f,0,1);
+    if(eq(w,"propaga")||eq(w,"propagar")) e->es.energia=cl(e->es.energia+.08f,0,2);
 }
 
 static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
@@ -118,10 +120,14 @@ static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
         else if(r.dominio==DOMINIO_LUZ){ y=rf(e,20,e->al*0.65f); forma=1; }
         else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ y=rf(e,e->al*0.25f,(float)e->al-20); forma=0; }
         else if(r.dominio==DOMINIO_MOVIMIENTO){ forma=2; vx=rf(e,-3.5f,3.5f); vy=rf(e,-2.0f,2.0f); }
-        else if(r.dominio==DOMINIO_FORMA){ forma=(int)(h%4u); }
+        else if(r.dominio==DOMINIO_FORMA){ forma=r.clase==CLASE_VERBO?2:(r.clase==CLASE_ADJETIVO?1:3); }
+        if(eq(w,"propaga")||eq(w,"propagar")){ rad*=1.5f; forma=4; }
+        if(eq(w,"invita")||eq(w,"invitar")){ x=e->an*0.5f+rf(e,-120,120); y=e->al*0.5f+rf(e,-80,80); forma=1; }
+        if(eq(w,"azar")||eq(w,"azaroso")||eq(w,"caos")){ vx*=2.2f; vy*=2.2f; forma=4; }
+        if(eq(w,"existe")||eq(w,"existir")){ x=e->an*0.5f+rf(e,-60,60); y=e->al*0.5f+rf(e,-60,60); forma=0; rad*=1.2f; }
         if(es_mov(w)) forma=2;
-        x+=sinf(fase+i*0.7f)*20.0f*e->es.energia;
-        y+=cosf(fase*0.8f+i*0.5f)*12.0f*e->es.energia;
+        x+=sinf(fase+i*0.7f)*22.0f*e->es.energia;
+        y+=cosf(fase*0.8f+i*0.5f)*14.0f*e->es.energia;
         if(forma==0){ mancha(e,(int)x,(int)y,(int)rad,(int)rad2,pr,pg,pb,10+r.intensidad*2); grano(e,(int)x,(int)y,(int)rad,pr,pg,pb,6,8+r.intensidad*4); }
         else if(forma==1){ anillo(e,(int)x,(int)y,(int)rad,(int)(2+rad*0.15f),pr,pg,pb,14); mancha(e,(int)x,(int)y,(int)(rad*0.35f),(int)(rad*0.35f),pr,pg,pb,6); }
         else if(forma==2){ int len=(int)(rad*2.5f+e->es.energia*18); trazo(e,(int)(x-vx*len*0.2f),(int)(y-vy*len*0.2f),(int)(x+vx*len*0.2f),(int)(y+vy*len*0.2f),pr,pg,pb,10+r.intensidad*2,(int)(1+rad*0.08f)); }
@@ -230,8 +236,8 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     e->s = e->base ^ (corrida & 0xffu);
     e->l += ((float)(corrida & 0x1f) - 16.0f) * 0.002f;
     e->o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.002f;
-    e->ox = sinf((float)tick*0.03f)*6.0f;
-    e->oy = cosf((float)tick*0.02f)*4.0f;
+    e->ox = sinf((float)tick*0.05f)*8.0f;
+    e->oy = cosf((float)tick*0.035f)*5.0f;
     elegir_topes(e);
     fondo(e);
     for(i=0;i<e->opn;i++){
@@ -241,9 +247,10 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
         escena(e,e->ops[i].r,e->ops[i].w,i);
         for(int k=0;k<3+(i%2);k++){ paso(e); dib(e); }
     }
-    e->ox = sinf((float)tick*0.03f)*6.0f*e->es.energia;
-    e->oy = cosf((float)tick*0.02f)*4.0f*e->es.energia;
-    for(i=0;i<20+(tick%12);i++){ paso(e); dib(e); }
+    e->ox = sinf((float)tick*0.05f)*(8.0f+e->es.energia*10.0f);
+    e->oy = cosf((float)tick*0.035f)*(5.0f+e->es.energia*8.0f);
+    e->v += (float)(tick%30)*0.01f*e->es.energia;
+    for(i=0;i<24+((tick*3)%36);i++){ paso(e); dib(e); }
     post(e);
     { int rc=guardar(e,salida); int n=e->opn; free(e->ops); free(e->p); free(e->px); return rc==0?n:-1; }
 }

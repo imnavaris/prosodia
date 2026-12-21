@@ -114,15 +114,20 @@ static void servir_vivo(void){
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"
         "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
         "<title>Prosodia vivo</title><style>"
-        "body{margin:0;background:#111;color:#eee;font:16px/1.5 Georgia,serif;display:grid;grid-template-columns:1fr 1fr;min-height:100vh}"
-        "textarea{width:100%;height:100vh;border:0;outline:0;resize:none;padding:24px;background:#141414;color:#f2f2f2;font:20px/1.7 Georgia,serif;box-sizing:border-box}"
-        "#p{display:flex;align-items:center;justify-content:center;background:#0b0b0b;padding:16px;box-sizing:border-box}"
+        "body{margin:0;background:#0f0f10;color:#eee;font:15px/1.5 Georgia,serif;display:grid;grid-template-columns:minmax(280px,1fr) 1.2fr;min-height:100vh}"
+        "#izq{display:flex;flex-direction:column;min-height:100vh;border-right:1px solid #222}"
+        "textarea{flex:1;width:100%;border:0;outline:0;resize:none;padding:24px;background:#141414;color:#f2f2f2;font:20px/1.7 Georgia,serif;box-sizing:border-box}"
+        "#bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#161616;border-top:1px solid #222;font:12px/1.2 ui-monospace,monospace;color:#bbb}"
+        "#bar label{display:flex;gap:6px;align-items:center}#bar input{width:72px;background:#0f0f0f;color:#eee;border:1px solid #333;padding:4px 6px}"
+        "#bar button{background:#222;color:#eee;border:1px solid #3a3a3a;padding:6px 10px;cursor:pointer}"
+        "#p{display:flex;align-items:center;justify-content:center;background:#0b0b0b;padding:16px;box-sizing:border-box;min-height:100vh}"
         "canvas{max-width:100%;max-height:95vh;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#000}"
-        "@media(max-width:900px){body{grid-template-columns:1fr}textarea{height:40vh}#p{min-height:50vh}}"
+        "@media(max-width:900px){body{grid-template-columns:1fr}#izq{min-height:45vh}#p{min-height:45vh}}"
         "</style></head><body>"
-        "<textarea id=t placeholder='Escribí tu poema acá...'></textarea>"
+        "<div id=izq><textarea id=t placeholder='Escribí tu poema acá...'></textarea>"
+        "<div id=bar><span id=st>palabras 0 · tick 0</span><label>ancho<input id=w type=number min=128 max=1600 value=768></label><label>alto<input id=h type=number min=96 max=1200 value=512></label><button id=pausa>pausa</button><button id=png>png</button></div></div>"
         "<div id=p><canvas id=c></canvas></div>"
-        "<script>const t=document.getElementById('t'),cv=document.getElementById('c'),cx=cv.getContext('2d');let tm,ult='',tick=0,busy=false,pend=false;async function r(force){const v=t.value;if(!force&&v===ult)return;ult=v;if(busy){pend=true;return;}busy=true;try{const b=await fetch('/render?p='+encodeURIComponent(v)+'&t='+(tick++));const a=await b.arrayBuffer();const d=new Uint8Array(a);if(d.length<16||d[0]!=80)return;let p=0;function nl(){let s='';while(p<d.length&&d[p]!=10)s+=String.fromCharCode(d[p++]);p++;return s;}nl();const wh=nl().trim().split(/\\s+/);const w=+wh[0],h=+wh[1];nl();if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const im=cx.createImageData(w,h);for(let j=0;j<im.data.length&&p<d.length;j+=4){im.data[j]=d[p++];im.data[j+1]=d[p++];im.data[j+2]=d[p++];im.data[j+3]=255;}cx.putImageData(im,0,0);}finally{busy=false;if(pend){pend=false;r(true);}}}t.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>r(false),120);});setInterval(()=>r(true),220);r(true);</script>"
+        "<script>const t=document.getElementById('t'),cv=document.getElementById('c'),cx=cv.getContext('2d'),st=document.getElementById('st'),W=document.getElementById('w'),H=document.getElementById('h'),bp=document.getElementById('pausa'),bg=document.getElementById('png');let tm,ult='',tick=0,busy=false,pend=false,pausa=false;try{const s=JSON.parse(localStorage.getItem('prosodia_vivo')||'{}');if(s.t)t.value=s.t;if(s.w)W.value=s.w;if(s.h)H.value=s.h;}catch(e){}function guardar(){try{localStorage.setItem('prosodia_vivo',JSON.stringify({t:t.value,w:W.value,h:H.value}));}catch(e){}}function palabras(v){const m=v.match(/[A-Za-zÀ-ÿ]+/g);return m?m.length:0;}async function r(force){const v=t.value,w=+W.value||768,h=+H.value||512;if(!force&&v===ult)return;ult=v;if(busy){pend=true;return;}busy=true;try{const b=await fetch('/render?p='+encodeURIComponent(v)+'&t='+(tick++)+'&w='+w+'&h='+h);if(!b.ok)return;const a=await b.arrayBuffer();const d=new Uint8Array(a);if(d.length<16||d[0]!=80)return;let p=0;function nl(){let s='';while(p<d.length&&d[p]!=10)s+=String.fromCharCode(d[p++]);p++;return s;}nl();const wh=nl().trim().split(/\\s+/);const nw=+wh[0],nh=+wh[1];nl();if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh;}const im=cx.createImageData(nw,nh);for(let j=0;j<im.data.length&&p<d.length;j+=4){im.data[j]=d[p++];im.data[j+1]=d[p++];im.data[j+2]=d[p++];im.data[j+3]=255;}cx.putImageData(im,0,0);st.textContent='palabras '+palabras(v)+' · tick '+tick+' · '+nw+'x'+nh+(pausa?' · pausa':'');}finally{busy=false;if(pend){pend=false;r(true);}}}t.addEventListener('input',()=>{guardar();clearTimeout(tm);tm=setTimeout(()=>r(false),120);});W.addEventListener('change',()=>{guardar();r(true);});H.addEventListener('change',()=>{guardar();r(true);});bp.addEventListener('click',()=>{pausa=!pausa;bp.textContent=pausa?'seguir':'pausa';r(true);});bg.addEventListener('click',()=>{const a=document.createElement('a');a.download='prosodia.png';a.href=cv.toDataURL('image/png');a.click();});setInterval(()=>{if(!pausa)r(true);},220);r(true);</script>"
         "</body></html>";
     if(s<0){ perror("socket"); return; }
     setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&uno,sizeof(uno));
@@ -141,8 +146,10 @@ static void servir_vivo(void){
         }
         if(rn==0){ close(c); continue; }
         req[rn]=0;
-        if(strncmp(req,"GET /render?p=",14)==0){
-            const char *q=req+14; const char *e=q;
+        if(rn>=sizeof(req)-1){ const char *e413="HTTP/1.1 414 URI Too Long\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"; enviar_todo(c,e413,strlen(e413)); close(c); continue; }
+        if(strncmp(req,"GET ",4)!=0){ const char *e405="HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"; enviar_todo(c,e405,strlen(e405)); close(c); continue; }
+        if(strncmp(req,"GET /render?",12)==0){
+            const char *q=req+12; const char *e=q;
             while(*e && *e!=' ' && *e!='\r' && *e!='\n') e++;
             { const char *p=q; while(p<e){
                 const char *amp=memchr(p,'&',(size_t)(e-p));
