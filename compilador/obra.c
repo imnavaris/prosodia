@@ -20,15 +20,16 @@ static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; re
 static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
 static float cl(float v,float a,float b){ return v<a?a:(v>b?b:v); }
 static int eq(const char*a,const char*b){ return strcmp(a,b)==0; }
+static uint32_t h32(uint32_t x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
 static void pons(E *e,int sx,int sy,int r,int g,int b,int a){ unsigned char *q; if((unsigned)sx>=(unsigned)W||(unsigned)sy>=(unsigned)H) return; q=e->px[sy][sx]; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
-static void pon(E *e,int x,int y,int r,int g,int b,int a){ int sx=(int)((x-e->cx)*e->z+W/2), sy=(int)((y-e->cy)*e->z+H/2); pons(e,sx,sy,r,g,b,a); }
+static void pon(E *e,int x,int y,int r,int g,int b,int a){ int jx=((int)(h32((uint32_t)(x*73856093u)^(uint32_t)(y*19349663u)^e->s)&3u)-1); int jy=((int)(h32((uint32_t)(x*19349663u)^(uint32_t)(y*83492791u)^e->s^1u)&3u)-1); int sx=(int)((x-e->cx)*e->z+W/2)+jx, sy=(int)((y-e->cy)*e->z+H/2)+jy; if(a>4 && (h32((uint32_t)(x*13+y*7)^e->s)&7u)==0) a-=2; pons(e,sx,sy,r,g,b,a); }
 static void cir(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr;y<=cy+rr;y++) for(x=cx-rr;x<=cx+rr;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=rr*rr) pon(e,x,y,r,g,b,a); }
 static void lin(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a){ int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy; for(;;){ pon(e,x0,y0,r,g,b,a); if(x0==x1&&y0==y1) break; { int e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;} } } }
-static void mancha(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr-2;y<=cy+rr+2;y++) for(x=cx-rr-2;x<=cx+rr+2;x++){ float dx=(float)(x-cx),dy=(float)(y-cy),d2=(dx*dx+dy*dy)/(float)(rr*rr); if(d2<1.2f){ float t=1.0f-d2/1.2f; int aa=(int)(a*t*t); if(aa>0) pon(e,x,y,r,g,b,aa); } } }
+static void mancha(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr-3;y<=cy+rr+3;y++) for(x=cx-rr-3;x<=cx+rr+3;x++){ float dx=(float)(x-cx),dy=(float)(y-cy),n=1.0f+((int)(h32((uint32_t)((x+cx)*11+(y+cy)*17)^e->s)&15u)-8)*0.02f; float d2=(dx*dx+dy*dy)/(float)(rr*rr*n*n); if(d2<1.25f){ float t=1.0f-d2/1.25f; int aa=(int)(a*t*t*(0.85f+((h32((uint32_t)(x*3+y*5)^e->s)&15u)/100.0f))); if(aa>100) aa=100; if(aa>0) pon(e,x,y,r,g,b,aa); } } }
 static void luna(E *e,int cx,int cy,int r,int rr,int gg,int bb,int a){ int x,y,r2=r*4/5,dx=r/2; for(y=-r;y<=r;y++) for(x=-r;x<=r;x++) if(x*x+y*y<=r*r && (x-dx)*(x-dx)+y*y>=r2*r2) pon(e,cx+x,cy+y,rr,gg,bb,a); }
 static void estrella(E *e,int cx,int cy,int r,int rr,int gg,int bb,int a){ int i; float r2=r*0.4f; for(i=0;i<10;i++){ float a0=-1.5707963f+i*0.6283185f,a1=a0+0.6283185f; float d0=(i%2)?r:r2,d1=((i+1)%2)?r:r2; lin(e,cx+(int)(cosf(a0)*d0),cy+(int)(sinf(a0)*d0),cx+(int)(cosf(a1)*d1),cy+(int)(sinf(a1)*d1),rr,gg,bb,a); } }
 
-static uint32_t h32(uint32_t x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
+static uint32_t semilla_corrida(void){ FILE*f=fopen("/dev/urandom","rb"); uint32_t s=0; if(f){ fread(&s,sizeof(s),1,f); fclose(f); } if(!s) s=1; return s; }
 static void paleta(E *e,int *ar,int *ag,int *ab,int *br,int *bg,int *bb2){
     int t=e->top1,s=e->top2;
     if(t==DOMINIO_AGUA||s==DOMINIO_AGUA){ *ar=18;*ag=45;*ab=90; *br=30;*bg=120;*bb2=170; }
@@ -74,9 +75,14 @@ static void guardar(E *e,const char *ruta){ FILE *f=fopen(ruta,"wb"); int y,x; i
 static void marco(E*e,const char*salida,int k){ char ruta[512]; const char *ext=strstr(salida,".ppm"); int base=ext?(int)(ext-salida):(int)strlen(salida); snprintf(ruta,sizeof(ruta),"%.*s_%02d.ppm",base,salida,k); guardar(e,ruta); }
 
 int obra_generar_desde_texto(const char *texto,const char *salida){
-    E e; const char *p=texto; int total=0,verso=0,i; memset(&e,0,sizeof(e)); e.s=2166136261u; e.cx=W/2; e.cy=H/2; e.z=1.0f; e.h=H*0.62f; e.es.difusion=.35f; e.es.brillo=.3f; e.es.contraste=.2f;
+    E e; const char *p=texto; int total=0,verso=0,i; uint32_t base=2166136261u,corrida=semilla_corrida(); memset(&e,0,sizeof(e)); e.cx=W/2; e.cy=H/2; e.z=1.0f; e.h=H*0.62f; e.es.difusion=.35f; e.es.brillo=.3f; e.es.contraste=.2f;
     for(i=0;i<16;i++) e.dom[i]=0;
-    while(*p){ unsigned char c=(unsigned char)*p; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); e.dom[(int)r.dominio]++; aplicar_estilo(&e,w); e.s^=(uint32_t)(unsigned char)w[0]*((uint32_t)verso+1); e.s*=16777619u; } continue; } p++; }
+    while(*p){ unsigned char c=(unsigned char)*p; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); e.dom[(int)r.dominio]++; aplicar_estilo(&e,w); base^=(uint32_t)(unsigned char)w[0]*((uint32_t)verso+1); base*=16777619u; } continue; } p++; }
+    e.s = base ^ (corrida & 0xffu);
+    e.l += ((float)(corrida & 0x1f) - 16.0f) * 0.003f;
+    e.o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.003f;
+    e.h += ((float)((corrida >> 16) & 0x1f) - 16.0f) * 0.8f;
+    e.cx += ((float)((corrida >> 5) & 0xf) - 8.0f) * 1.5f;
     e.top1=DOMINIO_LUZ; e.top2=DOMINIO_AIRE; for(i=1;i<16;i++){ if(e.dom[i]>e.dom[e.top1]){ e.top2=e.top1; e.top1=i; } else if(i!=e.top1 && e.dom[i]>e.dom[e.top2]) e.top2=i; }
     fondo(&e); p=texto; verso=0;
     while(*p){ unsigned char c=(unsigned char)*p; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); escena(&e,r,total); total++; for(i=0;i<4+(total%3);i++){ paso(&e); dib(&e);} } continue; }
