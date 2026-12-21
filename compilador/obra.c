@@ -22,7 +22,6 @@ static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; re
 static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
 static float cl(float v,float a,float b){ return v<a?a:(v>b?b:v); }
 static int eq(const char*a,const char*b){ return strcmp(a,b)==0; }
-static uint32_t semilla_corrida(void){ FILE*f=fopen("/dev/urandom","rb"); uint32_t s=0; if(f){ if(fread(&s,sizeof(s),1,f)!=1) s=0; fclose(f); } if(!s) s=(uint32_t)time(NULL); return s; }
 static int dentro(E *e,int x,int y){ return (unsigned)x<(unsigned)e->an && (unsigned)y<(unsigned)e->al; }
 static void pxpon(E *e,int x,int y,int r,int g,int b,int a){ unsigned char *q; if(!dentro(e,x,y)||a<=0) return; if(a>100) a=100; q=e->px+(y*e->an+x)*3; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
 static void pon(E *e,int x,int y,int r,int g,int b,int a){ int jx=((int)(h32((uint32_t)(x*73856093u)^(uint32_t)(y*19349663u)^e->s)&3u)-1); int jy=((int)(h32((uint32_t)(x*19349663u)^(uint32_t)(y*83492791u)^e->s^1u)&3u)-1); float caos=e->es.caos*2.0f; int sx=(int)((x-e->cx)*e->z+e->an/2 + e->ox)+jx+(int)(caos*((int)(h32((uint32_t)x*13u^ (uint32_t)y*7u^e->s)&7u)-3)); int sy=(int)((y-e->cy)*e->z+e->al/2 + e->oy)+jy; if(a>4 && (h32((uint32_t)(x*13+y*7)^e->s)&7u)==0) a-=2; pxpon(e,sx,sy,r,g,b,a); }
@@ -188,7 +187,13 @@ static int guardar(E *e,const char *ruta){
 }
 
 static int agregar_op(E *e,rasgos_poeticos r,const char*w,unsigned char pausa){
-    if(e->opn>=e->opcap) return 0;
+    if(e->opn>=e->opcap){
+        int ncap=e->opcap*2; Op *nops;
+        if(ncap<2048) ncap=2048;
+        nops=(Op*)realloc(e->ops,(size_t)ncap*sizeof(Op));
+        if(!nops) return 0;
+        e->ops=nops; e->opcap=ncap;
+    }
     e->ops[e->opn].r=r;
     e->ops[e->opn].pausa=pausa;
     if(w) prosodia_copiar_palabra(w,strlen(w),e->ops[e->opn].w,sizeof(e->ops[e->opn].w));
@@ -205,7 +210,18 @@ static void parsear(E *e,const char *texto){
             const char *ini=p; char w[128];
             while(*p && prosodia_es_letra((unsigned char)*p)) p++;
             prosodia_copiar_palabra(ini,(size_t)(p-ini),w,sizeof(w));
-            if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); if(r.dominio>=0 && r.dominio<16) e->dom[(int)r.dominio]++; agregar_op(e,r,w,0); }
+            if(w[0]){
+                rasgos_poeticos r=clasificar_palabra(w);
+                { static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am",0};
+                  int bloqueada=0; size_t n=strlen(w);
+                  for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; }
+                  if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(n>m+2 && strcmp(w+n-m,esuf[k])==0){ bloqueada=1; break; } } }
+                  if(bloqueada) continue;
+                }
+                if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)) continue;
+                if(r.dominio>=0 && r.dominio<16) e->dom[(int)r.dominio]++;
+                agregar_op(e,r,w,0);
+            }
             continue;
         }
         if(c=='\n'){ rasgos_poeticos r; memset(&r,0,sizeof(r)); agregar_op(e,r,NULL,3); }
@@ -234,7 +250,7 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     e->base=2166136261u;
     for(i=0;i<e->opn;i++){ e->base^=(uint32_t)(unsigned char)e->ops[i].w[0]*((uint32_t)i+1); e->base*=16777619u; }
     if(semilla) corrida=semilla ^ (uint32_t)tick*1013u;
-    else corrida = tick>0 ? ((uint32_t)tick*1013u ^ (e->base*2654435761u)) : semilla_corrida();
+    else corrida = (uint32_t)tick*1013u ^ (e->base*2654435761u);
     e->s = e->base ^ (corrida & 0xffu);
     e->l += ((float)(corrida & 0x1f) - 16.0f) * 0.002f;
     e->o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.002f;

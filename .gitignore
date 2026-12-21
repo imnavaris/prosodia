@@ -5,3 +5,4 @@
 *.o
 .superpowers/
 /runtime/abl.bin
+compilador/tabla_semantica.h

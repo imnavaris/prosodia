@@ -9,6 +9,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <time.h>
 #include "texto.h"
 
 typedef unsigned char u8;
@@ -40,7 +41,9 @@ static u8 *leer_archivo(const char *ruta, size_t *largo) {
     return buf;
 }
 
-static int ejecutar_programa(const char *entrada, const char *salida, int an, int al, unsigned int semilla) {
+static unsigned int semilla_azar(void){ FILE*f=fopen("/dev/urandom","rb"); unsigned int s=0; if(f){ if(fread(&s,sizeof(s),1,f)!=1) s=0; fclose(f); } if(!s) s=(unsigned int)time(NULL); return s; }
+
+static int ejecutar_programa(const char *entrada, const char *salida, int an, int al, unsigned int semilla, int azar) {
     size_t largo = 0;
     u8 *texto = leer_archivo(entrada, &largo);
     int n;
@@ -48,10 +51,11 @@ static int ejecutar_programa(const char *entrada, const char *salida, int an, in
         fprintf(stderr, "No se pudo leer %s\n", entrada);
         return 1;
     }
+    if(azar && semilla==0) semilla=semilla_azar();
     n = obra_generar_desde_texto_tick_tamano_semilla((const char *)texto, salida, 0, an, al, semilla);
     free(texto);
     if (n < 0) { fprintf(stderr, "No se pudo escribir %s\n", salida); return 1; }
-    fprintf(stderr, "prosodia: %d palabras -> %s\n", n, salida);
+    fprintf(stderr, "prosodia: %d palabras -> %s (semilla %u)\n", n, salida, semilla);
     return 0;
 }
 
@@ -80,7 +84,7 @@ static int compilar_a_archivo(const char *entrada, const char *salida) {
     if (fclose(f) != 0) { free(texto); fprintf(stderr, "No se pudo escribir %s\n", salida); return 1; }
     chmod(salida, 0755);
     free(texto);
-    fprintf(stderr, "prosodia: compilado -> %s\n", salida);
+    fprintf(stderr, "prosodia: obra empaquetada -> %s\n", salida);
     return 0;
 }
 
@@ -185,9 +189,9 @@ static void servir_vivo(void){
 int main(int argc, char **argv) {
     const char *entrada = NULL;
     const char *salida = "obra.ppm";
-    int i, an=768, al=512; unsigned int semilla=0;
+    int i, an=768, al=512, azar=0; unsigned int semilla=0;
     if (argc < 2) {
-        fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|vivo|version> poema.prs [-o salida] [-s 768x512] [-r semilla]\n");
+        fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|vivo|version> poema.prs [-o salida] [-s 768x512] [-r semilla] [-a]\n");
         return 1;
     }
     if (strcmp(argv[1], "version") == 0) {
@@ -198,15 +202,17 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) salida = argv[++i];
         else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) { if(sscanf(argv[++i], "%dx%d", &an, &al) != 2){ fprintf(stderr, "Tamano invalido\n"); return 1; } }
         else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc) semilla = (unsigned int)strtoul(argv[++i], NULL, 10);
+        else if (strcmp(argv[i], "-a") == 0 || strcmp(argv[i], "--azar") == 0) azar = 1;
         else if (!entrada) entrada = argv[i];
     }
     if (strcmp(argv[1], "ejecutar") == 0) {
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        return ejecutar_programa(entrada, salida, an, al, semilla);
+        return ejecutar_programa(entrada, salida, an, al, semilla, azar);
     }
-    if (strcmp(argv[1], "compilar") == 0) {
+    if (strcmp(argv[1], "compilar") == 0 || strcmp(argv[1], "empaquetar") == 0) {
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        if (argc < 4) salida = "obra";
+        if (strcmp(argv[1], "compilar") == 0 && argc < 4) salida = "obra";
+        if (strcmp(argv[1], "empaquetar") == 0 && !salida) salida = "obra";
         return compilar_a_archivo(entrada, salida);
     }
     if (strcmp(argv[1], "analizar") == 0) {

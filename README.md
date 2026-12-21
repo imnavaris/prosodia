@@ -1,21 +1,24 @@
 # Prosodia
 
-Prosodia toma un poema en español y lo convierte en una obra: imagen, y más adelante sonido, animación, juego o programa.
+Prosodia toma un poema en español y lo convierte en una obra: imagen, animación, y más adelante sonido o juego.
 
-No hay que escribir código. No hay `fin`, ni variables, ni cuentas escritas como instrucciones. La fuente es un poema natural. La combinación de palabras define la obra.
+La fuente es un poema natural. La combinación de palabras define la obra.
 
 ## Uso
 
 ```sh
 ./construir
 ./prosodia ejecutar ejemplos/poema.prs -o obra.ppm
+./prosodia ejecutar ejemplos/poema.prs -o obra.png -s 1280x720
+./prosodia ejecutar ejemplos/poema.prs -o obra.ppm -a
 ./prosodia compilar ejemplos/poema.prs -o poema
-./poema -o obra.ppm
+./prosodia vivo
 ```
 
-## Estado
-
-Corte actual: generador visual nativo desde poema natural (`P6`/PPM). La semántica y el motor de escena siguen creciendo para soportar combinaciones más ricas (luz, movimiento, cámara, sonido, entrada, lógica de juego).
+## Modos
+- Default: determinista (misma fuente => misma obra).
+- `-a` / `--azar`: semilla aleatoria.
+- `-r N`: semilla fija.
 
 ## Documentación
 
