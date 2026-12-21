@@ -21,6 +21,12 @@ palabra	riachuelo	agua	2	sustantivo	-
 palabra	charco	agua	1	sustantivo	-
 palabra	oleaje	agua	2	sustantivo	-
 palabra	corriente	agua	2	sustantivo	-
+palabra	arroyo	agua	2	sustantivo	-
+palabra	laguna	agua	2	sustantivo	-
+palabra	remanso	agua	1	sustantivo	-
+palabra	torrente	agua	3	sustantivo	-
+palabra	delta	agua	2	sustantivo	-
+palabra	honda	agua	1	sustantivo	-
 raiz	acu	agua	2	-	-
 raiz	hidr	agua	2	-	-
 raiz	ond	agua	1	-	-
@@ -41,6 +47,10 @@ palabra	hoguera	fuego	3	sustantivo	-
 palabra	lava	fuego	3	sustantivo	-
 palabra	arder	fuego	2	verbo	energia
 palabra	arde	fuego	2	verbo	energia
+palabra	rescoldo	fuego	1	sustantivo	-
+palabra	antorcha	fuego	2	sustantivo	-
+palabra	mecha	fuego	1	sustantivo	-
+palabra	vela	fuego	1	sustantivo	-
 raiz	ign	fuego	3	-	-
 raiz	pir	fuego	3	-	-
 raiz	ard	fuego	2	-	-
@@ -80,6 +90,10 @@ palabra	colina	tierra	1	sustantivo	-
 palabra	pradera	tierra	1	sustantivo	-
 palabra	canon	tierra	2	sustantivo	-
 palabra	penasco	tierra	2	sustantivo	-
+palabra	pena	tierra	1	sustantivo	-
+palabra	collado	tierra	1	sustantivo	-
+palabra	sendero	tierra	1	sustantivo	-
+palabra	vereda	tierra	1	sustantivo	-
 raiz	terr	tierra	2	-	-
 raiz	geo	tierra	2	-	-
 raiz	petr	tierra	2	-	-
@@ -98,6 +112,9 @@ palabra	fulgor	luz	3	sustantivo	-
 palabra	resplandor	luz	3	sustantivo	-
 palabra	brillar	luz	2	verbo	luz
 palabra	brilla	luz	2	verbo	luz
+palabra	lucero	luz	2	sustantivo	-
+palabra	cirio	luz	2	sustantivo	-
+palabra	fanal	luz	2	sustantivo	-
 raiz	lum	luz	2	-	-
 raiz	luc	luz	2	-	-
 raiz	clar	luz	2	-	-
@@ -132,6 +149,10 @@ palabra	palma	cuerpo	1	sustantivo	-
 palabra	nuca	cuerpo	1	sustantivo	-
 palabra	columna	cuerpo	2	sustantivo	-
 palabra	dedos	cuerpo	1	sustantivo	-
+palabra	rostro	cuerpo	2	sustantivo	-
+palabra	cabeza	cuerpo	2	sustantivo	-
+palabra	hombro	cuerpo	1	sustantivo	-
+palabra	espaldas	cuerpo	1	sustantivo	-
 raiz	corpor	cuerpo	2	-	-
 raiz	carn	cuerpo	2	-	-
 raiz	ocul	cuerpo	1	-	-
@@ -158,6 +179,9 @@ palabra	ansia	emocion	2	sustantivo	energia
 palabra	melancolia	emocion	2	sustantivo	-
 palabra	euforia	emocion	3	sustantivo	-
 palabra	vertigo	emocion	3	sustantivo	caos
+palabra	jubilo	emocion	3	sustantivo	-
+palabra	afliccion	emocion	2	sustantivo	-
+palabra	sosiego	emocion	1	sustantivo	calma
 raiz	odi	emocion	3	-	-
 raiz	dol	emocion	2	-	-
 raiz	goz	emocion	2	-	-
@@ -208,6 +232,9 @@ palabra	nunca	tiempo	3	sustantivo	-
 palabra	instante	tiempo	1	sustantivo	-
 palabra	siglo	tiempo	3	sustantivo	-
 palabra	alba	tiempo	2	sustantivo	-
+palabra	tarde	tiempo	2	sustantivo	-
+palabra	era	tiempo	3	sustantivo	-
+palabra	dia	tiempo	1	sustantivo	-
 palabra	eternidad	tiempo	3	sustantivo	-
 palabra	fugacidad	tiempo	2	sustantivo	-
 palabra	estacion	tiempo	2	sustantivo	-
@@ -224,6 +251,9 @@ palabra	canto	sonido	2	sustantivo	-
 palabra	eco	sonido	1	sustantivo	-
 palabra	ruido	sonido	2	sustantivo	-
 palabra	musica	sonido	2	sustantivo	-
+palabra	cancion	sonido	2	sustantivo	-
+palabra	armonia	sonido	2	sustantivo	-
+palabra	melodia	sonido	2	sustantivo	-
 palabra	trueno	sonido	3	sustantivo	-
 palabra	murmullo	sonido	2	sustantivo	-
 palabra	susurro	sonido	2	sustantivo	-
@@ -251,6 +281,7 @@ raiz	figur	forma	1	-	-
 raiz	circ	forma	1	-	-
 raiz	rect	forma	1	-	-
 palabra	vida	vida	3	sustantivo	-
+palabra	alma	vida	3	sustantivo	-
 palabra	nacimiento	vida	3	sustantivo	-
 palabra	semilla	vida	2	sustantivo	-
 palabra	fruto	vida	2	sustantivo	-
@@ -273,6 +304,7 @@ palabra	cadaver	muerte	3	sustantivo	-
 palabra	ruina	muerte	2	sustantivo	-
 palabra	olvido	muerte	2	sustantivo	-
 palabra	cranio	muerte	3	sustantivo	-
+palabra	sepulcro	muerte	3	sustantivo	-
 raiz	muert	muerte	3	-	-
 raiz	mor	muerte	3	-	-
 raiz	funeb	muerte	2	-	-

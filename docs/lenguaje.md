@@ -20,8 +20,12 @@ Cada palabra produce un rasgo:
 - `clase`: sustantivo, verbo, adjetivo, adverbio, otro.
 - `número`: singular/plural.
 - `intensidad`: 0..3 (tabla + morfología).
+- `efecto`: luz, oscuro, calma, caos, energia, niebla, acuarela, tinta, neon, oleo, deriva, centro, ciclo.
 
-La tabla de dominios sale de `lengua/dominios.tsv` y se genera en build (`compilador/tabla_semantica.h`).
+La tabla sale de `lengua/dominios.tsv` (tipos: palabra, raiz, sufijo, morfologia) y se genera en build (`compilador/tabla_semantica.h`).
+Los acentos se pliegan a su base para clasificar: `corazón` y `corazon` son la misma palabra.
+Raíces solo clasifican por prefijo si son `raiz`; las `palabra` solo match exacto.
+Sufijos: el mas largo gana; morfologías componen clase sobre raíces sin clase.
 
 ## Composición
 - El orden importa.
