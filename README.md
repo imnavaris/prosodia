@@ -1,50 +1,155 @@
-# Prosodia · núcleo de arranque, léxico masivo y runtime autónomo
+# Prosodia
 
-Entrega para Linux x86-64, sin Python. Conserva el compilador autohospedado de los 63 versos canónicos de `nucleo/` y agrega un intérprete poético con léxico masivo, motor determinista, ejecutables autónomos y ventana/audio/juego con SDL2.
+Prosodia es un proyecto experimental que convierte poemas escritos en español natural en escenas audiovisuales deterministas. No se escribe código: se escribe poesía. El programa lee un poema, interpreta sus palabras, relaciones y acciones, y produce una animación con sonido que siempre es la misma para el mismo texto.
 
-## Uso
+El repositorio también conserva un pequeño compilador autohospedado de 63 versos, usado como núcleo de arranque y como banco de pruebas de determinismo. El intérprete poético, el léxico masivo y el runtime autónomo son la parte pensada para usar desde la consola.
 
-    ./prosodia verificar ejemplos/torre.prs
-    ./prosodia analizar ejemplos/torre.prs
-    ./prosodia ejecutar ejemplos/torre.prs --salida salida
-    ./prosodia determinismo ejemplos/torre.prs --corridas 10
-    ./prosodia medir ejemplos/torre.prs
-    ./prosodia huella ejemplos/torre.prs
-    ./prosodia compilar ejemplos/torre.prs --salida ./torre_auto
-    ./torre_auto --offline salida_auto
-    ./torre_auto --ventana
-    ./torre_auto --juego
-    ./torre_auto --juego-prueba
-    ./prosodia --version
-    ./herramientas/verificar.sh
-    ./prosodia poema programa.c --salida poema.prs
-    ./prosodia verificar ejemplos/ronda.prs
-    ./prosodia compilar ejemplos/ronda.prs --destino nativo --salida ./ronda
-    ./prosodia compilar ejemplos/ronda.prs --destino wasm --salida ./ronda.wasm
-    ./prosodia vocabulario
+## Qué se puede hacer
 
-Un poema libre se verifica, se analiza y se ejecuta sin errores. La consola produce cuadros PPM de 192×108, un `sonido.wav` PCM mono a 44.1 kHz y los SHA-256 del plan, los cuadros y el audio. No hay palabras reservadas ni sintaxis de C en el poema; cualquier texto español se acepta y las palabras desconocidas reciben una interpretación determinista.
+- Leer un poema libre en español y analizar qué entidades, acciones y relaciones detecta.
+- Ejecutarlo para obtener cuadros de imagen y un archivo de audio.
+- Verificar que dos ejecuciones producen exactamente el mismo resultado.
+- Compilar el poema a un ejecutable autónomo que lleva su plan incorporado.
+- Abrir una ventana con la animación, reproducir el sonido o jugar una escena interactiva.
+- Leer un archivo C y devolver un poema literario en español inspirado en sus rasgos, sin mostrar identificadores ni signos de programación.
+- Consultar y regenerar el léxico masivo usado para reconocer palabras españolas.
 
-`compilar` sobre un poema libre genera por defecto un ELF autónomo que lleva el plan embebido al final de sí mismo. No necesita el repositorio ni archivos externos. `--destino mundo` escribe la partitura de texto y `--destino wasm` sigue reservado al núcleo canónico. El ejecutable autónomo acepta `--offline carpeta`, `--ventana`, `--juego`, `--juego-prueba`, `--ventana-prueba`, `--juego-ventana-prueba` y `--version`; cualquier opción desconocida falla con código 2 sin abrir ventana. La ventana usa SDL2 y el audio usa el dispositivo SDL en bucle; si no hay display, el modo por defecto escribe la escena en `salida`. El juego mueve un orbe con flechas/WASD, recoge las entidades del poema, muestra progreso y marca victoria al completar todas; Espacio reinicia y Esc cierra. `PROSODIA_REPRODUCTOR` permite empaquetar otro binario runtime para pruebas o distribución.
+## Requisitos
 
-## Léxico
+- Linux x86-64.
+- GCC, GNU binutils, coreutils y un intérprete de órdenes compatible con `sh`.
+- `libsdl2` y `pkg-config` para la ventana, el audio y el juego. Sin SDL2 el proyecto se compila igual y funciona en modo offline.
 
-`diccionarios/lexico.bin` contiene 558.081 formas plegadas derivadas de SpanishForge `forms-table`: 601.129 formas flexionadas y 51.518 lemas de español, clasificados en verbo, sustantivo y adjetivo. El archivo usa mmap y una tabla hash embebida: la carga y el análisis ya no recorren listas ni reconstruyen la tabla en cada ejecución. La atribución y las licencias CC BY-SA 4.0 / ODbL 1.0 están en `diccionarios/LEEME.md`. Para regenerarlo: `./herramientas/actualizar_lexico.sh`.
+No se usa Python en ninguna parte del proyecto.
 
-El formato binario es `LEX2`: cabecera, tabla hash abierta y registros variables. `consola/lengua.c` conserva silabeo, lematización y clasificación; ya no hay pesos, sinergias ni diccionarios TOML de 1.500 lemas.
+## Inicio rápido
 
-## Motor y capa Prosodia
+Desde la raíz del repositorio:
 
-`consola/mundo.c` separa versos y estrofas, reconoce entidades, acciones, adjetivos, adverbios, números, negaciones y causalidad. `consola/escena.c` evalúa las reglas y dibuja formas, partículas, ondas y brillos; sintetiza el audio y expone `escena_cuadro` y `escena_audio` para el reproductor.
+```sh
+./construir
+./probar
+```
 
-`nucleo/interprete/plan.prs` es un intérprete de plan escrito en Prosodia y compilado por `binarios/prosodiac_etapa2`. Lee un guion de bytes desde entrada estándar, ejecuta acumulación, duplicación, reinicio y salida de enteros de 64 bits, y escribe el resultado. `prosodia huella` traduce el plan semántico de un poema a ese guion y lo ejecuta en el intérprete Prosodia. El análisis léxico y el renderizado de píxeles/audio siguen en C11: la portabilidad total del analizador a Prosodia requiere ampliar el lenguaje canónico con archivos, punto flotante y bibliotecas de ventana.
+`./construir` compila el núcleo autohospedado, el ejecutable `prosodia`, el reproductor y las herramientas. `./probar` ejecuta la batería de pruebas.
 
-## Núcleo canónico y verificación
+Para analizar y ejecutar un poema de ejemplo:
 
-`binarios/nucleo.prs` compila con la etapa cero y se autocompila byte a byte igual en etapa uno y dos. `probar` verifica 558.081 formas léxicas, poemas libres con imagen/sonido/determinismo, entradas UTF-8 inválidas y poemas largos, corrupción de planes, importación literaria desde C, ejecutable autónomo fuera del repositorio, rechazo de opciones desconocidas y planes alterados, ventana SDL en modo prueba, juego determinista, intérprete Prosodia, 100 casos válidos, 100 inválidos, diez traducciones por fuente contra los hashes ELF, 10.000 mutaciones diferenciales y WASM canónico. `herramientas/verificar.sh` repite build, pruebas, autónomo, ventana/juego y ejecuta los binarios bajo AddressSanitizer y UndefinedBehaviorSanitizer.
+```sh
+./prosodia verificar ejemplos/torre.prs
+./prosodia analizar ejemplos/torre.prs
+./prosodia ejecutar ejemplos/torre.prs --salida salida
+```
 
-    ./construir
-    ./probar
-    ./herramientas/verificar.sh
+El resultado queda en `salida/torre/`: una secuencia de imágenes PPM de 192×108 y un archivo `sonido.wav` con dos segundos de audio mono a 44.1 kHz. La consola imprime además tres huellas SHA-256: una del plan semántico, una de los cuadros y una del audio.
 
-Requiere GCC, GNU binutils, coreutils, sh compatible, libSDL2 y pkg-config para la ventana/audio. `pruebas/resultados.txt` guarda una ejecución real. No se ejecuta el código producido por mutaciones; la ausencia de fallos observados no demuestra ausencia de accesos inválidos. El archivo `diccionarios/lexico.bin` debe estar presente o regenerarse con `herramientas/actualizar_lexico.sh`. No hay editor en vivo ni reproducción de audio fuera de SDL.
+El poema de ejemplo es:
+
+```text
+La torre se desvaneció pudriéndose hasta el infinito.
+Ahí fue el mar el culpable.
+```
+
+Prosodia detecta una torre que se desvanece, un mar que ondula y una relación de causalidad entre ambos. Las palabras desconocidas no hacen fallar el programa: reciben una interpretación estable y determinista.
+
+## Ejecutable autónomo
+
+Un poema se puede convertir en un programa independiente:
+
+```sh
+./prosodia compilar ejemplos/torre.prs --salida ./torre_auto
+./torre_auto --offline salida_auto
+./torre_auto --ventana
+./torre_auto --juego
+```
+
+El archivo `torre_auto` contiene el plan del poema y el reproductor. Se puede copiar fuera del repositorio y ejecutar sin depender de la carpeta original.
+
+Opciones del ejecutable autónomo:
+
+| Opción | Efecto |
+| --- | --- |
+| `--offline carpeta` | Escribe cuadros PPM y `sonido.wav` en la carpeta indicada. |
+| `--ventana` | Abre una ventana SDL2 con la animación y reproduce el audio en bucle. |
+| `--juego` | Abre el modo interactivo: mover un orbe con flechas o WASD, recoger las entidades del poema y completar el progreso. |
+| `--juego-prueba` | Ejecuta el juego sin ventana y deja una huella verificable. |
+| `--ventana-prueba` | Abre la ventana durante un instante y cierra sola; sirve para automatizar pruebas. |
+| `--version` | Muestra cuántas entidades y acciones contiene el plan embebido. |
+
+Si no se pasa ninguna opción y hay un entorno gráfico disponible (`DISPLAY` o `WAYLAND_DISPLAY`), el ejecutable abre la ventana. Si no lo hay, escribe la escena en la carpeta `salida`. Cualquier opción desconocida termina con error sin abrir una ventana.
+
+## Otros comandos
+
+```sh
+./prosodia determinismo ejemplos/torre.prs --corridas 10
+./prosodia medir ejemplos/torre.prs
+./prosodia huella ejemplos/torre.prs
+./prosodia --version
+./herramientas/verificar.sh
+```
+
+- `determinismo` repite la ejecución y comprueba que las huellas coincidan.
+- `medir` informa el tiempo de lectura y generación de la escena.
+- `huella` ejecuta el plan del poema con el intérprete escrito en Prosodia.
+- `verificar.sh` repite la construcción, las pruebas, las comprobaciones del ejecutable autónomo y una pasada con AddressSanitizer y UndefinedBehaviorSanitizer.
+
+## Leer un archivo C como poema
+
+```sh
+./prosodia poema programa.c --salida poema.prs
+```
+
+El resultado es un poema en español que refleja los rasgos del archivo C —recursión, repetición, bifurcaciones, arreglos, cuentas y salidas— sin conservar identificadores, llaves, signos de igual, barras, cifras ni instrucciones traducidas literalmente. El poema generado se puede verificar, analizar y ejecutar como cualquier otro.
+
+## El léxico
+
+Prosodia incluye `diccionarios/lexico.bin`, un corpus de 558.081 formas plegadas derivado de SpanishForge: 601.129 formas flexionadas y 51.518 lemas del español. Cada forma está clasificada como verbo, sustantivo o adjetivo.
+
+El archivo usa `mmap` y una tabla hash incorporada, de modo que el programa no recorre listas ni reconstruye la tabla en cada ejecución. La fuente, la licencia y el procedimiento reproducible de regeneración están en `diccionarios/LEEME.md` y `herramientas/actualizar_lexico.sh`.
+
+## Cómo está organizado
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `consola/prosodia.c` | Interfaz de consola y coordinación de los comandos. |
+| `consola/mundo.c` | Análisis del poema: versos, entidades, acciones, modificadores y causalidad. |
+| `consola/escena.c` | Simulación determinista, dibujo de cuadros, síntesis de audio y escritura de archivos. |
+| `consola/reproductor.c` | Runtime autónomo con salida offline, ventana SDL2, audio y juego. |
+| `consola/lengua.c` | Carga del léxico binario, lematización y conteo de sílabas. |
+| `consola/importar.c` | Conversión de un archivo C a un poema literario. |
+| `consola/funciones.c` | Utilidades de archivos, procesos, normalización, SHA-256 y compilación auxiliar. |
+| `nucleo/` | Compilador autohospedado de 63 versos y programa de arranque. |
+| `nucleo/interprete/plan.prs` | Intérprete de planes escrito en Prosodia. |
+| `ejemplos/` | Poemas de ejemplo para probar el sistema. |
+| `pruebas/` | Casos válidos, inválidos, mutaciones, determinismo y pruebas del núcleo. |
+| `herramientas/` | Generador del léxico y script de verificación de producción. |
+
+## Núcleo de arranque
+
+La carpeta `nucleo/` contiene un subconjunto de lenguaje con 63 versos de significado fijo. Su compilador está escrito en ese mismo subconjunto y se autocompila byte a byte: la etapa inicial produce un ejecutable, ese ejecutable se compila a sí mismo y ambas generaciones coinciden exactamente.
+
+Ese núcleo se conserva separado del intérprete poético. Genera ejecutables ELF64 nativos y módulos WebAssembly con salida determinista. El contrato técnico está en `semilla/contrato.md`.
+
+El intérprete de planes de `nucleo/interprete/plan.prs` se compila con el compilador autohospedado. `./prosodia huella` traduce el plan semántico de un poema a un guion de bytes y lo ejecuta en ese intérprete.
+
+## Alcance actual
+
+- El análisis léxico y semántico, y el dibujo de píxeles y audio, están implementados en C11.
+- La capa de ejecución de planes está implementada en Prosodia y compilada por el núcleo autohospedado.
+- Los ejecutables autónomos dependen de SDL2 en tiempo de ejecución para ventana y audio; el modo offline no lo necesita.
+- El modo ventana está pensado para uso local. No hay editor en vivo ni reproducción fuera de SDL2.
+- No se ejecuta el código producido por las mutaciones de prueba. Las pruebas reducen riesgo, pero no demuestran ausencia total de errores.
+
+## Atribución de datos
+
+El léxico binario se deriva de SpanishForge `forms-table` (CC BY-SA 4.0), con tablas de flexión derivadas de English Wiktionary mediante wiktextract / kaikki.org. La tabla de lemas asociada usa ODbL 1.0. La atribución completa y las licencias están en `diccionarios/LEEME.md`.
+
+## Construcción y verificación manual
+
+```sh
+./construir
+./probar
+./herramientas/verificar.sh
+```
+
+`construir` deja los binarios en la raíz del proyecto (`prosodia`, `probar`) y en `binarios/`. Esas salidas están ignoradas por Git y se regeneran con el script de construcción.
