@@ -16,33 +16,37 @@ typedef struct { P p[4096]; int n; float g,v,l,o,cx,cy,z; uint32_t s; unsigned c
 static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; return e->s=x; }
 static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
 static void pon(E *e,int x,int y,int r,int g,int b,int a){ unsigned char *q; int sx=(int)((x-e->cx)*e->z+128), sy=(int)((y-e->cy)*e->z+128); if((unsigned)sx>255||(unsigned)sy>255) return; q=e->px[sy][sx]; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
+static void pons(E *e,int sx,int sy,int r,int g,int b,int a){ unsigned char *q; if((unsigned)sx>255||(unsigned)sy>255) return; q=e->px[sy][sx]; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
 static void cir(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr;y<=cy+rr;y++) for(x=cx-rr;x<=cx+rr;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=rr*rr) pon(e,x,y,r,g,b,a); }
+static void lin(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a){ int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy; for(;;){ pon(e,x0,y0,r,g,b,a); if(x0==x1&&y0==y1) break; { int e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;} } } }
+static void fondo(E *e){ int y,x; for(y=0;y<256;y++){ float t=(float)y/255.0f; int r=(int)(12+20*(1-t)+e->o*30), g=(int)(14+25*(1-t)+e->l*10), b=(int)(28+80*(1-t)+e->l*20); if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; if(r<0)r=0; if(g<0)g=0; if(b<0)b=0; for(x=0;x<256;x++) pons(e,x,y,r,g,b,100); } }
 
 static void pal(E *e,const char *w,int idx){
-    rasgos_poeticos r=clasificar_palabra(w); int i,c=1+(r.numero==NUMERO_PLURAL?6+r.intensidad*2:0)+(r.clase==CLASE_VERBO?4:0); uint32_t h=2166136261u; const char *q=w;
+    rasgos_poeticos r=clasificar_palabra(w); int i,c=1+(r.numero==NUMERO_PLURAL?8+r.intensidad*3:0)+(r.clase==CLASE_VERBO?5:0); uint32_t h=2166136261u; const char *q=w;
     while(*q){ h^=(unsigned char)*q++; h*=16777619u; }
     for(i=0;i<c;i++){
-        P p; memset(&p,0,sizeof(p)); p.x=rf(e,10,245); p.y=rf(e,10,245); p.vx=rf(e,-1,1); p.vy=rf(e,-1,1); p.r=2.0f+r.intensidad+rf(e,0,3); p.vida=40.0f+(float)(h%120); p.d=r.dominio;
-        if(r.dominio==DOMINIO_AGUA){ p.cr=50;p.cg=120;p.cb=220;p.y=rf(e,120,245);p.vx=rf(e,-1.5f,1.5f);p.vy=rf(e,-.2f,.2f); }
-        else if(r.dominio==DOMINIO_FUEGO){ p.cr=240;p.cg=110;p.cb=30;p.y=rf(e,140,245);p.vy=rf(e,-2.5f,-.5f); }
-        else if(r.dominio==DOMINIO_AIRE){ p.cr=180;p.cg=220;p.cb=255;p.vx+=2;p.vy=rf(e,-.3f,.3f); }
-        else if(r.dominio==DOMINIO_TIERRA){ p.cr=90;p.cg=150;p.cb=70;p.y=rf(e,150,245);p.vy=rf(e,-.1f,.1f); }
-        else if(r.dominio==DOMINIO_LUZ){ p.cr=255;p.cg=240;p.cb=160;p.r+=4;e->l+=.05f; }
-        else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ p.cr=30;p.cg=20;p.cb=40;e->o+=.05f; }
-        else if(r.dominio==DOMINIO_CUERPO){ p.cr=210;p.cg=170;p.cb=140;p.x=rf(e,90,166);p.y=rf(e,60,220); }
-        else if(r.dominio==DOMINIO_EMOCION){ p.cr=220;p.cg=80;p.cb=130;p.vx=rf(e,-.5f,.5f);p.vy=rf(e,-.5f,.5f); }
-        else if(r.dominio==DOMINIO_MOVIMIENTO){ p.cr=255;p.cg=210;p.cb=80;p.vx=rf(e,-4,4);p.vy=rf(e,-2,2); }
-        else if(r.dominio==DOMINIO_TIEMPO){ p.cr=200;p.cg=200;p.cb=220;p.r=1;p.vx=.2f;p.vy=0; }
-        else if(r.dominio==DOMINIO_SONIDO){ p.cr=150;p.cg=210;p.cb=255;p.r=8.0f+i;p.vx=0;p.vy=0; }
-        else if(r.dominio==DOMINIO_FORMA){ p.cr=230;p.cg=230;p.cb=230;p.vx=0;p.vy=0; }
-        else if(r.dominio==DOMINIO_VIDA){ p.cr=90;p.cg=210;p.cb=100;p.y=rf(e,100,240);p.vy=rf(e,-1.2f,-.1f); }
-        else { p.cr=(unsigned char)(120+(h%100)); p.cg=(unsigned char)(120+((h/7)%100)); p.cb=(unsigned char)(140+((h/13)%100)); }
-        if(r.clase==CLASE_VERBO){ p.vx*=2.5f; p.vy*=2.5f; p.vida+=20; }
-        if(r.clase==CLASE_ADJETIVO){ p.r+=2; }
+        P p; memset(&p,0,sizeof(p)); p.x=rf(e,20,236); p.y=rf(e,20,236); p.vx=rf(e,-1,1); p.vy=rf(e,-1,1); p.r=3.0f+r.intensidad+rf(e,0,4); p.vida=70.0f+(float)(h%140); p.d=r.dominio;
+        if(r.dominio==DOMINIO_AGUA){ p.cr=40+(h%40); p.cg=110+(h%50); p.cb=200+(h%55); p.y=rf(e,140,240); p.vx=rf(e,-2.2f,2.2f); p.vy=rf(e,-.15f,.15f); if(i%5==0) lin(e,(int)p.x,(int)p.y,(int)(p.x+p.vx*20),(int)p.y,60,150,230,18); }
+        else if(r.dominio==DOMINIO_FUEGO){ p.cr=240; p.cg=(unsigned char)(80+(R(e)%120)); p.cb=20; p.y=rf(e,150,245); p.vy=rf(e,-3.2f,-.6f); p.r+=2; e->l+=.02f; }
+        else if(r.dominio==DOMINIO_AIRE){ p.cr=190; p.cg=225; p.cb=255; p.x=rf(e,-20,276); p.vx=rf(e,0.8f,3.5f); p.vy=rf(e,-.2f,.2f); p.vida+=30; }
+        else if(r.dominio==DOMINIO_TIERRA){ p.cr=80+(h%40); p.cg=120+(h%40); p.cb=55; p.y=rf(e,160,245); p.vy=rf(e,-.08f,.08f); if(i%4==0) cir(e,(int)p.x,220+(int)(R(e)%25),8+(int)(R(e)%18),50,90,40,18); }
+        else if(r.dominio==DOMINIO_LUZ){ p.cr=255; p.cg=245; p.cb=180; p.r+=6; e->l+=.08f; cir(e,(int)p.x,(int)p.y,10+r.intensidad*4,255,240,170,10); }
+        else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ p.cr=20; p.cg=18; p.cb=35; e->o+=.08f; p.vy=rf(e,-.1f,.3f); }
+        else if(r.dominio==DOMINIO_CUERPO){ p.cr=215; p.cg=175; p.cb=145; p.x=rf(e,90,166); p.y=rf(e,50,230); }
+        else if(r.dominio==DOMINIO_EMOCION){ p.cr=220; p.cg=70+(h%60); p.cb=120+(h%50); p.vx=rf(e,-.8f,.8f); p.vy=rf(e,-.8f,.8f); cir(e,(int)p.x,(int)p.y,12+r.intensidad*3,220,80,130,6); }
+        else if(r.dominio==DOMINIO_MOVIMIENTO){ p.cr=255; p.cg=215; p.cb=90; p.vx=rf(e,-5,5); p.vy=rf(e,-2.5f,2.5f); lin(e,(int)p.x,(int)p.y,(int)(p.x-p.vx*8),(int)(p.y-p.vy*8),255,210,90,12); }
+        else if(r.dominio==DOMINIO_TIEMPO){ p.cr=210; p.cg=210; p.cb=230; p.r=1.5f; p.vx=.25f; p.vy=0; }
+        else if(r.dominio==DOMINIO_SONIDO){ p.cr=160; p.cg=215; p.cb=255; p.r=10.0f+i*2; p.vx=0; p.vy=0; }
+        else if(r.dominio==DOMINIO_FORMA){ p.cr=235; p.cg=235; p.cb=235; p.vx=0; p.vy=0; }
+        else if(r.dominio==DOMINIO_VIDA){ p.cr=80+(h%40); p.cg=200+(h%55); p.cb=90; p.y=rf(e,110,245); p.vy=rf(e,-1.5f,-.2f); if(i%3==0) lin(e,(int)p.x,(int)p.y,(int)(p.x+rf(e,-15,15)),(int)(p.y-rf(e,10,35)),60,170,70,16); }
+        else { p.cr=(unsigned char)(100+(h%120)); p.cg=(unsigned char)(100+((h/7)%120)); p.cb=(unsigned char)(120+((h/13)%120)); }
+        if(r.clase==CLASE_VERBO){ p.vx*=2.8f; p.vy*=2.8f; p.vida+=30; }
+        if(r.clase==CLASE_ADJETIVO){ p.r+=3; p.cr=(unsigned char)((p.cr+255)/2); }
         if(e->n<4096) e->p[e->n++]=p;
     }
-    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MOVIMIENTO) e->v+=.2f;
-    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MUERTE) e->g+=.05f;
+    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MOVIMIENTO) e->v+=.25f;
+    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MUERTE) e->g+=.06f;
+    if(r.dominio==DOMINIO_AGUA) for(i=0;i<256;i+=8) pon(e,i,190+(int)(sinf((i+idx*20)*0.05f)*8),60,140,220,10);
     (void)idx;
 }
 
@@ -50,7 +54,7 @@ static void paso(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; if(p->vida<=0
 
 static void dib(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; int a,ra,j; if(p->vida<=0) continue; a=(int)(10+p->vida*.15f); if(a>35)a=35; ra=(int)(p->r*e->z); if(ra<1)ra=1; if(p->d==DOMINIO_SONIDO){ for(j=0;j<24;j++){ float ang=j*.2618f, rr=(p->r+(40-p->vida)*.3f); pon(e,(int)(p->x+cosf(ang)*rr),(int)(p->y+sinf(ang)*rr),p->cr,p->cg,p->cb,a); } } else if(p->d==DOMINIO_FORMA){ int k=(int)p->r; for(j=-k;j<=k;j++){ pon(e,(int)p->x+j,(int)p->y-k,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+j,(int)p->y+k,p->cr,p->cg,p->cb,a); pon(e,(int)p->x-k,(int)p->y+j,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+k,(int)p->y+j,p->cr,p->cg,p->cb,a); } } else cir(e,(int)p->x,(int)p->y,(int)p->r,p->cr,p->cg,p->cb,a); } }
 
-static void ambiente(E *e){ int y,x; for(y=0;y<256;y++) for(x=0;x<256;x++){ int r=e->px[y][x][0]+(int)(e->l*20)-(int)(e->o*18), g=e->px[y][x][1]+(int)(e->l*18)-(int)(e->o*18), b=e->px[y][x][2]+(int)(e->l*10)-(int)(e->o*15); e->px[y][x][0]=(unsigned char)(r<0?0:r>255?255:r); e->px[y][x][1]=(unsigned char)(g<0?0:g>255?255:g); e->px[y][x][2]=(unsigned char)(b<0?0:b>255?255:b); } }
+static void ambiente(E *e){ int y,x; for(y=0;y<256;y++) for(x=0;x<256;x++){ int r=e->px[y][x][0]+(int)(e->l*18)-(int)(e->o*22), g=e->px[y][x][1]+(int)(e->l*16)-(int)(e->o*20), b=e->px[y][x][2]+(int)(e->l*10)-(int)(e->o*18); float dx=(x-128)/128.0f, dy=(y-128)/128.0f, v=1.0f-(dx*dx+dy*dy)*0.35f; r=(int)(r*v); g=(int)(g*v); b=(int)(b*v); e->px[y][x][0]=(unsigned char)(r<0?0:r>255?255:r); e->px[y][x][1]=(unsigned char)(g<0?0:g>255?255:g); e->px[y][x][2]=(unsigned char)(b<0?0:b>255?255:b); } }
 
 static void copiar_palabra(const char *s,size_t n,char *out){ size_t i,j=0; for(i=0;i<n&&j+1<128;i++){ unsigned char c=(unsigned char)s[i]; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ if(c>='A'&&c<='Z') c=(unsigned char)(c-'A'+'a'); out[j++]=(char)c; } } out[j]=0; }
 
@@ -62,7 +66,7 @@ static void marco(E*e,const char*salida,int k,int total){ char ruta[512]; FILE*f
 
 int obra_generar_desde_texto(const char *texto,const char *salida){
     E e; const char *p=texto; int total=0,verso=0; memset(&e,0,sizeof(e)); e.s=2166136261u; e.cx=128; e.cy=128; e.z=1.0f;
-    for(int y=0;y<256;y++) for(int x=0;x<256;x++){ e.px[y][x][0]=8; e.px[y][x][1]=10; e.px[y][x][2]=18; }
+    fondo(&e);
     while(*p){
         unsigned char c=(unsigned char)*p;
         if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){
