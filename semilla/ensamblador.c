@@ -782,6 +782,7 @@ int prosodia_main(void) {
     {
         u32 total = (u32)tam;
         u32 i;
+        if (total + largo_codigo + 13 > sizeof(salida)) { escribir_error("SEM_ERR\n"); return 2; }
         copiar(salida, archivo_propio, (u32)tam);
         copiar(salida + total, codigo, largo_codigo);
         total += largo_codigo;
