@@ -21,6 +21,10 @@
 - Sin lógica de dibujo, sonido o juego en C; el runtime solo expone primitivas.
 - Artefactos generados (`prosodia`, `binarios/`, `salida/`, temporales) no se versionan.
 
+## Revisión de arranque
+
+La ejecución mostró que el subconjunto de 21 versos es demasiado bajo nivel para escribir el compilador completo. La semilla se amplía con variables nombradas en celdas (`Guardo en <nombre>.`, `Traigo de <nombre>.`), acceso a bytes (`Traigo el byte.`, `Guardo el byte.`) y salto por cero (`Si la cima es cero, salto a <nombre>.`). El compilador de `compilador/` se escribe en este subconjunto ampliado, ejecutado por la semilla en la etapa 1, y emite ELF64 nativo desde la etapa 2; el punto fijo se verifica comparando etapa 2 contra etapa 3, ambas ELF64 nativas.
+
 ## Review Focus
 
 - UTF-8 inválido, emojis, números y raíces desconocidas: compilan a valor nominal con identidad única, sin error ni descarte.

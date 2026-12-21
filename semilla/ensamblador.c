@@ -30,8 +30,26 @@ enum {
     OP_LLAMA = 16,
     OP_VUELVE = 17,
     OP_SISTEMA = 18,
-    OP_FIN = 19
+    OP_FIN = 19,
+    OP_GUARDA_NOMBRE = 20,
+    OP_TRAE_NOMBRE = 21,
+    OP_TRAE_BYTE = 22,
+    OP_GUARDA_BYTE = 23,
+    OP_SALTA_CERO_ES = 24
 };
+
+#define NOMBRES_BASE 0x100000u
+#define MAX_NOMBRES 4096
+#define MAX_NOMBRE_NOM 64
+
+typedef struct {
+    u8 nombre[MAX_NOMBRE_NOM];
+    u32 largo;
+    u64 direccion;
+} Nombre;
+
+static Nombre nombres[MAX_NOMBRES];
+static u32 n_nombres;
 
 static u8 codigo[MAX_CODIGO];
 static u32 largo_codigo;
@@ -132,6 +150,24 @@ static int agregar_etiqueta(const u8 *nombre, u32 largo, u32 destino) {
     return 1;
 }
 
+static int buscar_nombre(const u8 *nombre, u32 largo) {
+    u32 i;
+    for (i = 0; i < n_nombres; i++) {
+        if (nombres[i].largo == largo && igual(nombres[i].nombre, nombre, largo)) return (int)i;
+    }
+    return -1;
+}
+
+static u32 usar_nombre(const u8 *nombre, u32 largo) {
+    int i = buscar_nombre(nombre, largo);
+    if (i >= 0) return (u32)i;
+    if (n_nombres >= MAX_NOMBRES || largo == 0 || largo >= MAX_NOMBRE_NOM) return 0;
+    copiar(nombres[n_nombres].nombre, nombre, largo);
+    nombres[n_nombres].largo = largo;
+    nombres[n_nombres].direccion = NOMBRES_BASE + (u64)n_nombres * 8;
+    return n_nombres++;
+}
+
 static u32 trim_ini(const u8 *s, u32 ini, u32 fin) {
     while (ini < fin && (s[ini] == ' ' || s[ini] == '\t' || s[ini] == '\r')) ini++;
     return ini;
@@ -189,6 +225,30 @@ static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
     if (igual_str(s + ini, fin - ini, "Traigo de la memoria.")) { emitir(OP_TRAE); return 1; }
     if (igual_str(s + ini, fin - ini, "Guardo en la memoria.")) { emitir(OP_GUARDA); return 1; }
     if (igual_str(s + ini, fin - ini, "Vuelvo.")) { emitir(OP_VUELVE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Traigo el byte.")) { emitir(OP_TRAE_BYTE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Guardo el byte.")) { emitir(OP_GUARDA_BYTE); return 1; }
+    if (fin - ini > (u32)(sizeof("Guardo en ") - 1 + 1) && igual(s + ini, (const u8 *)"Guardo en ", sizeof("Guardo en ") - 1)) {
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_GUARDA_NOMBRE);
+        emitir_u32(usar_nombre(s + ini + sizeof("Guardo en ") - 1, fin - ini - 1 - (u32)(sizeof("Guardo en ") - 1)));
+        return 1;
+    }
+    if (fin - ini > (u32)(sizeof("Traigo de ") - 1 + 1) && igual(s + ini, (const u8 *)"Traigo de ", sizeof("Traigo de ") - 1)) {
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_TRAE_NOMBRE);
+        emitir_u32(usar_nombre(s + ini + sizeof("Traigo de ") - 1, fin - ini - 1 - (u32)(sizeof("Traigo de ") - 1)));
+        return 1;
+    }
+    if (fin - ini > (u32)(sizeof("Si la cima es cero, salto a ") - 1 + 1) &&
+        igual(s + ini, (const u8 *)"Si la cima es cero, salto a ", sizeof("Si la cima es cero, salto a ") - 1)) {
+        u32 parche;
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_SALTA_CERO_ES);
+        emitir_parche(&parche);
+        pendiente(s + ini + sizeof("Si la cima es cero, salto a ") - 1,
+                  fin - ini - 1 - (u32)(sizeof("Si la cima es cero, salto a ") - 1), parche);
+        return 1;
+    }
     if (igual_str(s + ini, fin - ini, "Fin.")) { emitir(OP_FIN); return 1; }
 
     if (fin - ini > 16 && igual(s + ini, (const u8 *)"Nace el número ", 16)) {
@@ -289,6 +349,20 @@ static void push(u64 *sp, u64 v) {
     }
 }
 
+static u64 memoria_leer(u64 dir) {
+    u64 v = 0;
+    int k;
+    if (dir + 8 > MAX_MEMORIA) return 0;
+    for (k = 0; k < 8; k++) v |= ((u64)((u8 *)memoria)[dir + k]) << (8 * k);
+    return v;
+}
+
+static void memoria_escribir(u64 dir, u64 v) {
+    int k;
+    if (dir + 8 > MAX_MEMORIA) return;
+    for (k = 0; k < 8; k++) ((u8 *)memoria)[dir + k] = (u8)((v >> (8 * k)) & 255);
+}
+
 static int ejecutar(const u8 *bc, u32 n) {
     u64 sp = 0;
     u32 pc = 0;
@@ -369,6 +443,35 @@ static int ejecutar(const u8 *bc, u32 n) {
                   if ((b == 0 || b == 1 || b == 2 || b == 257) && x < MAX_MEMORIA) x += (u64)memoria;
                   r = (u64)sys3((i64)b, (i64)a, (i64)x, (i64)y); }
                 push(&sp, r);
+                break;
+            case OP_GUARDA_NOMBRE:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                a = pop(&sp);
+                memoria_escribir(NOMBRES_BASE + (u64)dir * 8, a);
+                break;
+            case OP_TRAE_NOMBRE:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                push(&sp, memoria_leer(NOMBRES_BASE + (u64)dir * 8));
+                break;
+            case OP_TRAE_BYTE:
+                a = pop(&sp);
+                push(&sp, a < MAX_MEMORIA ? (u64)((u8 *)memoria)[a] : 0);
+                break;
+            case OP_GUARDA_BYTE:
+                a = pop(&sp);
+                b = pop(&sp);
+                if (a < MAX_MEMORIA) ((u8 *)memoria)[a] = (u8)(b & 255);
+                break;
+            case OP_SALTA_CERO_ES:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                a = pop(&sp);
+                if (a == 0) pc = dir;
                 break;
             case OP_FIN: return 1;
             default: return 0;

@@ -48,7 +48,7 @@ La motivación del operador: dejar atrás el intérprete heurístico y el motor 
 
 ## Approaches
 
-1. **Semilla mínima + compilador autohospedado + backend ELF64 directo (elegida).** Una semilla en ensamblador arranca un compilador escrito en el subconjunto inicial de Prosodia; ese compilador se compila a sí mismo hasta punto fijo y luego se amplía. Cumple autohospedaje desde el día uno y velocidad nativa.
+1. **Semilla mínima + compilador autohospedado + backend ELF64 directo (elegida).** Una semilla en ensamblador y C11 arranca un compilador escrito en un subconjunto poético de Prosodia con variables nombradas, memoria de bytes, funciones, control de flujo y textos; ese compilador emite ELF64 nativo y se compila a sí mismo hasta punto fijo. La etapa 1 corre sobre la semilla; las etapas 2 y 3 son ELF64 nativos idénticos byte a byte. Cumple autohospedaje desde el día uno y velocidad nativa.
 2. **Bootstrap en C11 y autohospedaje posterior.** Más rápido para la primera versión, pero contradice la decisión de autohospedaje desde el día uno.
 3. **Compilador a C.** Rápido de construir y veloz, pero deja runtime y generación visual en C y contradice el backend nativo directo.
 4. **Bytecode con VM y JIT.** Más fácil de portar, pero introduce intérprete y no es el backend directo pedido.

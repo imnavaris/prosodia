@@ -21,6 +21,11 @@ Máquina de pila con memoria plana de 16 MiB, celdas de 64 bits little-endian y 
 | `Vuelvo.` | retorna a dirección en cima |
 | `Pido al sistema <n>.` | pop rdi, pop rsi, pop rdx en ese orden; syscall Linux `n`; apila rax |
 | `Fin.` | termina con código 0 |
+| `Guardo en <nombre>.` | pop valor; guarda celda de 64 bits en la variable nombrada |
+| `Traigo de <nombre>.` | apila el valor de la variable nombrada (0 si no existe) |
+| `Traigo el byte.` | pop dirección; apila el byte (0–255) de memoria |
+| `Guardo el byte.` | pop dirección, pop valor; guarda el byte bajo en memoria |
+| `Si la cima es cero, salto a <nombre>.` | pop y salta si es cero |
 
 Líneas vacías se ignoran. Etiqueta indefinida o verso fuera de tabla: el ensamblador de semilla termina con código 2 y diagnóstico `SEM_ERR` por stderr.
 
