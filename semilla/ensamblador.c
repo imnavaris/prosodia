@@ -2,14 +2,11 @@ typedef unsigned long u64;
 typedef long i64;
 typedef unsigned char u8;
 typedef unsigned int u32;
-
 #define MAX_CODIGO (256 * 1024)
 #define MAX_MEMORIA (16 * 1024 * 1024)
 #define MAX_PILA (1024 * 1024)
-#define MAX_LINEAS 20000
 #define MAX_ETIQUETAS 512
 #define MAX_NOMBRE 128
-
 enum {
     OP_NADA = 0,
     OP_NUMERO = 1,
@@ -57,23 +54,18 @@ enum {
     OP_LISTA_TRAE = 43,
     OP_LEE_VOZ = 44
 };
-
 #define ARENA_BASE 0x200000u
 #define ARENA_TOPE 0x7E0000u
-
 #define NOMBRES_BASE 0x100000u
 #define MAX_NOMBRES 4096
 #define MAX_NOMBRE_NOM 64
-
 typedef struct {
     u8 nombre[MAX_NOMBRE_NOM];
     u32 largo;
     u64 direccion;
 } Nombre;
-
 static Nombre nombres[MAX_NOMBRES];
 static u32 n_nombres;
-
 static u8 codigo[MAX_CODIGO];
 static u32 largo_codigo;
 static u64 memoria[MAX_MEMORIA / 8];
@@ -81,44 +73,34 @@ static u64 pila[MAX_PILA];
 static u8 archivo_propio[1024 * 1024];
 static u8 entrada[512 * 1024];
 static u8 salida[1024 * 1024 + 64];
-
 typedef struct {
     u8 nombre[MAX_NOMBRE];
     u32 largo;
     u32 destino;
     u32 parche;
 } Etiqueta;
-
 static Etiqueta etiquetas[MAX_ETIQUETAS];
 static u32 n_etiquetas;
-
 static i64 sys3(i64 n, i64 a, i64 b, i64 c) {
     i64 r;
     register i64 r10 __asm__("r10") = 0;
     __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10) : "rcx", "r11", "memory");
     return r;
 }
-
-static i64 sys1(i64 n, i64 a) {
-    return sys3(n, a, 0, 0);
-}
-
+static i64 sys1(i64 n, i64 a) {     return sys3(n, a, 0, 0); }
 static u32 largo_texto(const u8 *s) {
     u32 n = 0;
     while (s[n]) n++;
     return n;
 }
-
 static void escribir_error(const char *s) {
     u32 n = largo_texto((const u8 *)s);
     sys3(1, 2, (i64)s, n);
 }
-
 static void copiar(u8 *d, const u8 *s, u32 n) {
     u32 i;
     for (i = 0; i < n; i++) d[i] = s[i];
 }
-
 static int igual(const u8 *a, const u8 *b, u32 n) {
     u32 i;
     for (i = 0; i < n; i++) {
@@ -126,33 +108,25 @@ static int igual(const u8 *a, const u8 *b, u32 n) {
     }
     return 1;
 }
-
 static int igual_str(const u8 *a, u32 n, const char *b) {
     u32 m = largo_texto((const u8 *)b);
     return n == m && igual(a, (const u8 *)b, n);
 }
-
-static void emitir(u8 b) {
-    if (largo_codigo < MAX_CODIGO) codigo[largo_codigo++] = b;
-}
-
+static void emitir(u8 b) {     if (largo_codigo < MAX_CODIGO) codigo[largo_codigo++] = b; }
 static void emitir_u32(u32 v) {
     emitir((u8)(v & 255));
     emitir((u8)((v >> 8) & 255));
     emitir((u8)((v >> 16) & 255));
     emitir((u8)((v >> 24) & 255));
 }
-
 static void emitir_u64(u64 v) {
     int i;
     for (i = 0; i < 8; i++) emitir((u8)((v >> (i * 8)) & 255));
 }
-
 static void emitir_parche(u32 *parche) {
     *parche = largo_codigo;
     emitir_u32(0);
 }
-
 static int buscar_etiqueta(const u8 *nombre, u32 largo) {
     u32 i;
     for (i = 0; i < n_etiquetas; i++) {
@@ -160,7 +134,6 @@ static int buscar_etiqueta(const u8 *nombre, u32 largo) {
     }
     return -1;
 }
-
 static int agregar_etiqueta(const u8 *nombre, u32 largo, u32 destino) {
     Etiqueta *e;
     if (n_etiquetas >= MAX_ETIQUETAS || largo >= MAX_NOMBRE) return 0;
@@ -172,7 +145,6 @@ static int agregar_etiqueta(const u8 *nombre, u32 largo, u32 destino) {
     e->parche = 0;
     return 1;
 }
-
 static int buscar_nombre(const u8 *nombre, u32 largo) {
     u32 i;
     for (i = 0; i < n_nombres; i++) {
@@ -180,7 +152,6 @@ static int buscar_nombre(const u8 *nombre, u32 largo) {
     }
     return -1;
 }
-
 static u32 usar_nombre(const u8 *nombre, u32 largo) {
     int i = buscar_nombre(nombre, largo);
     if (i >= 0) return (u32)i;
@@ -190,17 +161,14 @@ static u32 usar_nombre(const u8 *nombre, u32 largo) {
     nombres[n_nombres].direccion = NOMBRES_BASE + (u64)n_nombres * 8;
     return n_nombres++;
 }
-
 static u32 trim_ini(const u8 *s, u32 ini, u32 fin) {
     while (ini < fin && (s[ini] == ' ' || s[ini] == '\t' || s[ini] == '\r')) ini++;
     return ini;
 }
-
 static u32 trim_fin(const u8 *s, u32 ini, u32 fin) {
     while (fin > ini && (s[fin - 1] == ' ' || s[fin - 1] == '\t' || s[fin - 1] == '\r')) fin--;
     return fin;
 }
-
 static int palabra_numero(const u8 *s, u32 n, u64 *v) {
     struct { const char *t; u64 v; } tab[] = {
         {"nada",0},{"cero",0},{"un",1},{"uno",1},{"una",1},{"dos",2},{"tres",3},{"cuatro",4},{"cinco",5},{"seis",6},{"siete",7},{"ocho",8},{"nueve",9},
@@ -221,7 +189,6 @@ static int palabra_numero(const u8 *s, u32 n, u64 *v) {
     }
     return 0;
 }
-
 static int entero(const u8 *s, u32 ini, u32 fin, u64 *v) {
     u64 r = 0;
     u32 i;
@@ -266,16 +233,13 @@ static int entero(const u8 *s, u32 ini, u32 fin, u64 *v) {
     *v = total + actual;
     return 1;
 }
-
 typedef struct {
     u8 nombre[MAX_NOMBRE];
     u32 largo;
     u32 parche;
 } Pendiente;
-
 static Pendiente pendientes[MAX_CODIGO / 5];
 static u32 n_pendientes;
-
 static void pendiente(const u8 *nombre, u32 largo, u32 parche) {
     Pendiente *p;
     if (n_pendientes >= MAX_CODIGO / 5 || largo >= MAX_NOMBRE) return;
@@ -284,45 +248,20 @@ static void pendiente(const u8 *nombre, u32 largo, u32 parche) {
     p->largo = largo;
     p->parche = parche;
 }
-
 static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
-    u32 i;
-    u32 n;
-    if (ini >= fin) return 1;
-    if (igual_str(s + ini, fin - ini, "Nace la nada.")) { emitir(OP_NADA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Copio la cima.")) { emitir(OP_COPIA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Olvido la cima.")) { emitir(OP_OLVIDA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Cambio la cima.")) { emitir(OP_CAMBIA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Sumo.")) { emitir(OP_SUMA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Resto.")) { emitir(OP_RESTA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Multiplico.")) { emitir(OP_MULTIPLICA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Divido.")) { emitir(OP_DIVIDE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Módulo.")) { emitir(OP_MODULO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Comparo.")) { emitir(OP_COMPARA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Traigo de la memoria.")) { emitir(OP_TRAE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Guardo en la memoria.")) { emitir(OP_GUARDA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Vuelvo.")) { emitir(OP_VUELVE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Traigo el octeto.")) { emitir(OP_TRAE_BYTE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Guardo el octeto.")) { emitir(OP_GUARDA_BYTE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Escribe el número.")) { emitir(OP_ESCRIBE_NUM); return 1; }
-    if (igual_str(s + ini, fin - ini, "Escribe el salto.")) { emitir(OP_ESCRIBE_SALTO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Escribe la letra.")) { emitir(OP_ESCRIBE_CHAR); return 1; }
-    if (igual_str(s + ini, fin - ini, "Leo un número.")) { emitir(OP_LEE_NUM); return 1; }
-    if (igual_str(s + ini, fin - ini, "Leo un signo.")) { emitir(OP_LEE_SIGNO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Comparo voces.")) { emitir(OP_VOCES); return 1; }
-    if (igual_str(s + ini, fin - ini, "Largo de la voz.")) { emitir(OP_LARGO_VOZ); return 1; }
-    if (igual_str(s + ini, fin - ini, "Tras el prefijo.")) { emitir(OP_PREFIJO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Tomo el trozo.")) { emitir(OP_TROZO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Número de la voz.")) { emitir(OP_NUMERO_VOZ); return 1; }
-    if (igual_str(s + ini, fin - ini, "Tomo el verso.")) { emitir(OP_TOMO_VERSO); return 1; }
-    if (igual_str(s + ini, fin - ini, "Abro el libro.")) { emitir(OP_TABLA_NUEVA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Anoto en el libro.")) { emitir(OP_TABLA_GUARDA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Leo del libro.")) { emitir(OP_TABLA_TRAE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Abro la lista.")) { emitir(OP_LISTA_NUEVA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Sumo a la lista.")) { emitir(OP_LISTA_ANADE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Cuento la lista.")) { emitir(OP_LISTA_CUENTA); return 1; }
-    if (igual_str(s + ini, fin - ini, "Tomo de la lista.")) { emitir(OP_LISTA_TRAE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Leo la voz.")) { emitir(OP_LEE_VOZ); return 1; }
+    static const struct { const char *t; u8 op; } T[] = {
+        {"Nace la nada.",OP_NADA},{"Copio la cima.",OP_COPIA},{"Olvido la cima.",OP_OLVIDA},{"Cambio la cima.",OP_CAMBIA},
+        {"Sumo.",OP_SUMA},{"Resto.",OP_RESTA},{"Multiplico.",OP_MULTIPLICA},{"Divido.",OP_DIVIDE},{"Módulo.",OP_MODULO},
+        {"Comparo.",OP_COMPARA},{"Traigo de la memoria.",OP_TRAE},{"Guardo en la memoria.",OP_GUARDA},{"Vuelvo.",OP_VUELVE},
+        {"Traigo el octeto.",OP_TRAE_BYTE},{"Guardo el octeto.",OP_GUARDA_BYTE},{"Escribe el número.",OP_ESCRIBE_NUM},
+        {"Escribe el salto.",OP_ESCRIBE_SALTO},{"Escribe la letra.",OP_ESCRIBE_CHAR},{"Leo un número.",OP_LEE_NUM},
+        {"Leo un signo.",OP_LEE_SIGNO},{"Comparo voces.",OP_VOCES},{"Largo de la voz.",OP_LARGO_VOZ},{"Tras el prefijo.",OP_PREFIJO},
+        {"Tomo el trozo.",OP_TROZO},{"Número de la voz.",OP_NUMERO_VOZ},{"Tomo el verso.",OP_TOMO_VERSO},{"Abro el libro.",OP_TABLA_NUEVA},
+        {"Anoto en el libro.",OP_TABLA_GUARDA},{"Leo del libro.",OP_TABLA_TRAE},{"Abro la lista.",OP_LISTA_NUEVA},
+        {"Sumo a la lista.",OP_LISTA_ANADE},{"Cuento la lista.",OP_LISTA_CUENTA},{"Tomo de la lista.",OP_LISTA_TRAE},{"Leo la voz.",OP_LEE_VOZ}
+    };
+    u32 i,n; if (ini >= fin) return 1;
+    for (i=0;i<sizeof(T)/sizeof(T[0]);i++) if (igual_str(s+ini,fin-ini,T[i].t)) { emitir(T[i].op); return 1; }
     if (fin - ini > (u32)(sizeof("Nace la voz «") - 1 + 3) &&
         igual(s + ini, (const u8 *)"Nace la voz «", sizeof("Nace la voz «") - 1)) {
         u32 pre = (u32)(sizeof("Nace la voz «") - 1);
@@ -358,7 +297,6 @@ static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
         return 1;
     }
     if (igual_str(s + ini, fin - ini, "Fin.")) { emitir(OP_FIN); return 1; }
-
     if (fin - ini > 16 && igual(s + ini, (const u8 *)"Nace el número ", 16)) {
         u64 v;
         if (s[fin - 1] != '.') return 0;
@@ -415,14 +353,12 @@ static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
     }
     return 0;
 }
-
 static void poner_u32(u8 *d, u32 v) {
     d[0] = (u8)(v & 255);
     d[1] = (u8)((v >> 8) & 255);
     d[2] = (u8)((v >> 16) & 255);
     d[3] = (u8)((v >> 24) & 255);
 }
-
 static int compilar(const u8 *src, u32 n) {
     u32 i = 0;
     u32 inicio;
@@ -443,20 +379,17 @@ static int compilar(const u8 *src, u32 n) {
     }
     return 1;
 }
-
 static u64 pop(u64 *sp) {
     if (*sp == 0) return 0;
     (*sp)--;
     return pila[*sp];
 }
-
 static void push(u64 *sp, u64 v) {
     if (*sp < MAX_PILA) {
         pila[*sp] = v;
         (*sp)++;
     }
 }
-
 static u64 memoria_leer(u64 dir) {
     u64 v = 0;
     int k;
@@ -464,20 +397,17 @@ static u64 memoria_leer(u64 dir) {
     for (k = 0; k < 8; k++) v |= ((u64)((u8 *)memoria)[dir + k]) << (8 * k);
     return v;
 }
-
 static void memoria_escribir(u64 dir, u64 v) {
     int k;
     if (dir + 8 > MAX_MEMORIA) return;
     for (k = 0; k < 8; k++) ((u8 *)memoria)[dir + k] = (u8)((v >> (8 * k)) & 255);
 }
-
 static u64 voz_largo(u64 a) {
     u64 n = 0;
     if (a >= MAX_MEMORIA) return 0;
     while (a + n < MAX_MEMORIA && ((u8 *)memoria)[a + n]) n++;
     return n;
 }
-
 static int voz_igual(u64 a, u64 b) {
     u64 i = 0;
     if (a >= MAX_MEMORIA || b >= MAX_MEMORIA) return a == b;
@@ -490,7 +420,6 @@ static int voz_igual(u64 a, u64 b) {
         if (a + i >= MAX_MEMORIA || b + i >= MAX_MEMORIA) return 0;
     }
 }
-
 static int voz_prefijo(u64 texto, u64 pre) {
     u64 i = 0;
     if (texto >= MAX_MEMORIA || pre >= MAX_MEMORIA) return 0;
@@ -502,14 +431,12 @@ static int voz_prefijo(u64 texto, u64 pre) {
         i++;
     }
 }
-
 static u64 arena_tomar(u64 *arena, u64 n) {
     u64 a = (*arena + 7) & ~(u64)7;
     if (a + n > ARENA_TOPE) return 0;
     *arena = a + n;
     return a;
 }
-
 static u64 tabla_entrada(u64 cabeza, u64 clave) {
     u64 e = cabeza;
     int guarda = 0;
@@ -520,14 +447,12 @@ static u64 tabla_entrada(u64 cabeza, u64 clave) {
     }
     return 0;
 }
-
 static u64 tabla_trae(u64 t, u64 clave) {
     u64 e;
     if (t + 8 > MAX_MEMORIA) return 0;
     e = tabla_entrada(memoria_leer(t), clave);
     return e ? memoria_leer(e + 8) : 0;
 }
-
 static void tabla_guarda(u64 *arena, u64 t, u64 clave, u64 valor) {
     u64 e;
     if (t + 8 > MAX_MEMORIA) return;
@@ -540,7 +465,6 @@ static void tabla_guarda(u64 *arena, u64 t, u64 clave, u64 valor) {
     memoria_escribir(e + 16, memoria_leer(t));
     memoria_escribir(t, e);
 }
-
 static u64 lista_nueva(u64 *arena) {
     u64 l = arena_tomar(arena, 24);
     if (!l) return 0;
@@ -549,7 +473,6 @@ static u64 lista_nueva(u64 *arena) {
     memoria_escribir(l + 16, 0);
     return l;
 }
-
 static void lista_anade(u64 *arena, u64 l, u64 valor) {
     u64 e;
     if (l + 24 > MAX_MEMORIA) return;
@@ -562,7 +485,6 @@ static void lista_anade(u64 *arena, u64 l, u64 valor) {
     memoria_escribir(l + 16, e);
     memoria_escribir(l, memoria_leer(l) + 1);
 }
-
 static u64 lista_trae(u64 l, u64 indice) {
     u64 e, i;
     if (l + 24 > MAX_MEMORIA) return 0;
@@ -573,12 +495,10 @@ static u64 lista_trae(u64 l, u64 indice) {
     }
     return (e && e + 16 <= MAX_MEMORIA) ? memoria_leer(e) : 0;
 }
-
 static u8 buf_ent[65536];
 static u32 pos_ent;
 static u32 len_ent;
 static int empuje_ent = -1;
-
 static int ent_siguiente(void) {
     if (empuje_ent >= 0) {
         int c = empuje_ent;
@@ -597,11 +517,7 @@ static int ent_siguiente(void) {
     }
     return buf_ent[pos_ent++];
 }
-
-static int espacio(int c) {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-}
-
+static int espacio(int c) {     return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 static int leer_num_vm(u64 *out) {
     int c;
     int signo = 1;
@@ -642,7 +558,6 @@ static int leer_num_vm(u64 *out) {
     *out = 0;
     return 0;
 }
-
 static int leer_signo_vm(u64 *out) {
     int c;
     do {
@@ -652,7 +567,6 @@ static int leer_signo_vm(u64 *out) {
     *out = (u64)c;
     return 0;
 }
-
 static void escribir_num_vm(u64 v) {
     u8 inv[32];
     u8 sal[34];
@@ -671,7 +585,6 @@ static void escribir_num_vm(u64 v) {
     while (n > 0) sal[k++] = inv[--n];
     sys3(1, 1, (i64)sal, k);
 }
-
 static int ejecutar(const u8 *bc, u32 n) {
     u64 sp = 0;
     u32 pc = 0;
@@ -958,7 +871,6 @@ static int ejecutar(const u8 *bc, u32 n) {
     }
     return 1;
 }
-
 static i64 leer_todo(i64 fd, u8 *buf, u32 max) {
     u32 total = 0;
     while (total < max) {
@@ -968,7 +880,6 @@ static i64 leer_todo(i64 fd, u8 *buf, u32 max) {
     }
     return (i64)total;
 }
-
 static int escribir_todo(i64 fd, const u8 *buf, u32 n) {
     u32 hecho = 0;
     while (hecho < n) {
@@ -978,7 +889,6 @@ static int escribir_todo(i64 fd, const u8 *buf, u32 n) {
     }
     return 1;
 }
-
 int prosodia_main(void) {
     i64 n_self = sys3(2, (i64)"/proc/self/exe", 0, 0);
     i64 tam;
