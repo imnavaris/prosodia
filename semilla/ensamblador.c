@@ -606,7 +606,8 @@ static int leer_num_vm(u64 *out) {
     int c;
     int signo = 1;
     u64 v = 0;
-    int hay = 0;
+    u8 palabra[64];
+    u32 lp = 0;
     do {
         c = ent_siguiente();
         if (c < 0) return 1;
@@ -616,17 +617,29 @@ static int leer_num_vm(u64 *out) {
         c = ent_siguiente();
         if (c < 0) return 1;
     }
-    while (c >= '0' && c <= '9') {
-        v = v * 10 + (u64)(c - '0');
-        hay = 1;
-        c = ent_siguiente();
-    }
-    if (c >= 0) empuje_ent = c;
-    if (!hay) {
-        *out = 0;
+    if (c >= '0' && c <= '9') {
+        while (c >= '0' && c <= '9') {
+            v = v * 10 + (u64)(c - '0');
+            c = ent_siguiente();
+        }
+        if (c >= 0) empuje_ent = c;
+        *out = signo > 0 ? v : 0 - v;
         return 0;
     }
-    *out = signo > 0 ? v : 0 - v;
+    while (c > 0 && !espacio(c) && lp + 1 < sizeof(palabra)) {
+        palabra[lp++] = (u8)c;
+        c = ent_siguiente();
+    }
+    if (c == '\r') c = ent_siguiente();
+    if (c == ' ' || c == '\t') {
+    } else if (c == '\n') {
+    } else if (c >= 0) empuje_ent = c;
+    palabra[lp] = 0;
+    if (lp > 0) {
+        u64 pv = 0;
+        if (palabra_numero(palabra, lp, &pv)) { *out = pv; return 0; }
+    }
+    *out = 0;
     return 0;
 }
 
@@ -906,14 +919,31 @@ static int ejecutar(const u8 *bc, u32 n) {
                 u64 total = 0;
                 if (!base) { push(&sp, 0); break; }
                 for (;;) {
-                    i64 leido;
-                    u32 resto;
+                    int c = ent_siguiente();
+                    if (c < 0) break;
+                    if (c == '\n') break;
+                    if (c == '\r') continue;
                     if (base + total + 1 >= ARENA_TOPE) break;
-                    resto = (u32)(ARENA_TOPE - (base + total) - 1);
-                    if (resto > 65536) resto = 65536;
-                    leido = sys3(0, 0, (i64)((u8 *)memoria + base + total), resto);
-                    if (leido <= 0) break;
-                    total += (u64)leido;
+                    ((u8 *)memoria)[base + total] = (u8)c;
+                    total++;
+                }
+                while (total > 0) {
+                    u8 c = ((u8 *)memoria)[base + total - 1];
+                    if (c == ' ' || c == '\t') total--;
+                    else break;
+                }
+                {
+                    u64 inicio = 0;
+                    while (inicio < total) {
+                        u8 c = ((u8 *)memoria)[base + inicio];
+                        if (c == ' ' || c == '\t') inicio++;
+                        else break;
+                    }
+                    if (inicio > 0) {
+                        u64 k;
+                        for (k = 0; k < total - inicio; k++) ((u8 *)memoria)[base + k] = ((u8 *)memoria)[base + inicio + k];
+                        total -= inicio;
+                    }
                 }
                 ((u8 *)memoria)[base + total] = 0;
                 arena = base + total + 1;

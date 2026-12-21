@@ -1,19 +1,22 @@
 # Prosodia
 
-Lenguaje de programación total escrito en español poético. Todo poema compila y todo programa corre sin abortar por datos.
+Prosodia toma un poema en español y lo convierte en una obra: imagen, y más adelante sonido, animación, juego o programa.
 
-Superficie en reconstrucción (spec nueva): sin inglés, sin signos matemáticos, sin cifras en la fuente (números en letras), sin fórmulas obvias; expresiones y control poéticos. El autohospedaje breve real está en construcción.
+No hay que escribir código. No hay `fin`, ni variables, ni cuentas escritas como instrucciones. La fuente es un poema natural. La combinación de palabras define la obra.
 
-## Construcción
+## Uso
 
 ```sh
 ./construir
-./probar
+./prosodia ejecutar ejemplos/poema.prs -o obra.ppm
+./prosodia compilar ejemplos/poema.prs -o poema
+./poema -o obra.ppm
 ```
+
+## Estado
+
+Corte actual: generador visual nativo desde poema natural (`P6`/PPM). La semántica y el motor de escena siguen creciendo para soportar combinaciones más ricas (luz, movimiento, cámara, sonido, entrada, lógica de juego).
 
 ## Documentación
 
-- Diseño vigente: `docs/superpowers/specs/2026-12-21-prosodia-lenguaje-expresivo-y-compilador-breve-design.md`
-- Plan vigente: `docs/superpowers/plans/2026-12-21-prosodia-superficie-poetica-y-autohospedaje-breve.md`
-- Gramática actual: `lengua/gramatica.md`
 - Índice: `docs/INDEX.md`

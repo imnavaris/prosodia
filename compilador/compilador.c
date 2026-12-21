@@ -15,6 +15,8 @@ typedef unsigned long long u64;
 
 extern const u8 semilla_inicio[];
 extern const u8 semilla_fin[];
+extern const u8 corredor_inicio[];
+extern const u8 corredor_fin[];
 
 enum {
     OP_NADA = 0, OP_NUMERO = 1, OP_LETRA = 2, OP_COPIA = 3, OP_OLVIDA = 4,
@@ -24,7 +26,11 @@ enum {
     OP_SISTEMA = 18, OP_FIN = 19, OP_GUARDA_NOMBRE = 20, OP_TRAE_NOMBRE = 21,
     OP_TRAE_BYTE = 22, OP_GUARDA_BYTE = 23, OP_SALTA_CERO_ES = 24,
     OP_ESCRIBE_NUM = 25, OP_ESCRIBE_SALTO = 26, OP_LEE_NUM = 27,
-    OP_ESCRIBE_CHAR = 28, OP_LEE_SIGNO = 29
+    OP_ESCRIBE_CHAR = 28, OP_LEE_SIGNO = 29,
+    OP_TEXTO = 30, OP_VOCES = 31, OP_LARGO_VOZ = 32, OP_PREFIJO = 33,
+    OP_TROZO = 34, OP_NUMERO_VOZ = 35, OP_TOMO_VERSO = 36, OP_TABLA_NUEVA = 37,
+    OP_TABLA_GUARDA = 38, OP_TABLA_TRAE = 39, OP_LISTA_NUEVA = 40,
+    OP_LISTA_ANADE = 41, OP_LISTA_CUENTA = 42, OP_LISTA_TRAE = 43, OP_LEE_VOZ = 44
 };
 
 #define NOMBRES_BASE 0x100000u
@@ -291,6 +297,155 @@ static void expandir_contracciones(const char *in, char *out, size_t max) {
 
 static void procesar_linea(const char *linea_original);
 
+static int palabra_numero(const char *s, size_t n, unsigned long long *v) {
+    struct { const char *t; unsigned long long v; } tab[] = {
+        {"nada",0},{"cero",0},{"un",1},{"uno",1},{"una",1},{"dos",2},{"tres",3},{"cuatro",4},{"cinco",5},{"seis",6},{"siete",7},{"ocho",8},{"nueve",9},
+        {"diez",10},{"once",11},{"doce",12},{"trece",13},{"catorce",14},{"quince",15},{"dieciseis",16},{"dieciséis",16},
+        {"diecisiete",17},{"dieciocho",18},{"diecinueve",19},{"veinte",20},{"veintiuno",21},{"veintiún",21},{"veintiun",21},
+        {"veintidos",22},{"veintidós",22},{"veintitres",23},{"veintitrés",23},{"veinticuatro",24},{"veinticinco",25},
+        {"veintiseis",26},{"veintiséis",26},{"veintisiete",27},{"veintiocho",28},{"veintinueve",29},
+        {"treinta",30},{"cuarenta",40},{"cincuenta",50},{"sesenta",60},{"setenta",70},{"ochenta",80},{"noventa",90},
+        {"cien",100},{"ciento",100},{"doscientos",200},{"doscientas",200},{"trescientos",300},{"trescientas",300},
+        {"cuatrocientos",400},{"cuatrocientas",400},{"quinientos",500},{"quinientas",500},{"seiscientos",600},{"seiscientas",600},
+        {"setecientos",700},{"setecientas",700},{"ochocientos",800},{"ochocientas",800},{"novecientos",900},{"novecientas",900},
+        {"mil",1000}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(tab)/sizeof(tab[0]); i++) {
+        size_t m = strlen(tab[i].t);
+        if (n == m && memcmp(s, tab[i].t, n) == 0) { *v = tab[i].v; return 1; }
+    }
+    return 0;
+}
+
+static int entero_palabras(const char *s, size_t n, unsigned long long *v) {
+    size_t i = 0;
+    unsigned long long total = 0, actual = 0;
+    int vio = 0;
+    if (n == 0) return 0;
+    while (i < n) {
+        size_t j = i;
+        unsigned long long p = 0;
+        while (j < n && s[j] != ' ' && s[j] != '\t' && s[j] != '\r' && s[j] != '\n') j++;
+        if (j > i) {
+            if (!(j - i == 1 && s[i] == 'y')) {
+                if (!palabra_numero(s + i, j - i, &p)) return 0;
+                vio = 1;
+                if (p == 1000) { if (actual == 0) actual = 1; total += actual * 1000; actual = 0; }
+                else if (p == 100 && actual == 0) actual = 100;
+                else if (p >= 100 && actual == 0) actual = p;
+                else if (p >= 100 && actual < 100) actual += p;
+                else actual += p;
+            }
+        }
+        i = j;
+        while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) i++;
+    }
+    if (!vio) return 0;
+    *v = total + actual;
+    return 1;
+}
+
+static char *dup_recorte(const char *s, size_t n) {
+    while (n > 0 && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) { s++; n--; }
+    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r' || s[n - 1] == '\n')) n--;
+    char *r = malloc(n + 1);
+    if (!r) return NULL;
+    memcpy(r, s, n);
+    r[n] = 0;
+    return r;
+}
+
+static int compilar_expresion(const char *s) {
+    char *t = dup_recorte(s, strlen(s));
+    unsigned long long v;
+    int ok = 0;
+    if (!t) return 0;
+    if (strcmp(t, "la nada") == 0) { emitir(OP_NADA); free(t); return 1; }
+    if (strcmp(t, "lo que escucho") == 0) { emitir(OP_LEE_NUM); free(t); return 1; }
+    if (strcmp(t, "lo que descifro") == 0) { emitir(OP_LEE_SIGNO); free(t); return 1; }
+    if (strcmp(t, "la voz del aliento") == 0) { emitir(OP_LEE_VOZ); free(t); return 1; }
+    if (empieza(t, "el número ") ) {
+        const char *rest = t + strlen("el número ");
+        if (entero_palabras(rest, strlen(rest), &v)) { emitir(OP_NUMERO); emitir_u64((u64)v); free(t); return 1; }
+    }
+    if (empieza(t, "la voz «") && strlen(t) >= strlen("la voz «") + 2) {
+        size_t n = strlen(t);
+        if ((unsigned char)t[n-2] == 0xC2 && (unsigned char)t[n-1] == 0xBB) {
+            const char *ini = t + strlen("la voz «");
+            size_t len = n - strlen("la voz «") - 2;
+            emitir(OP_TEXTO);
+            emitir_u32((u32)len);
+            for (size_t i = 0; i < len; i++) emitir((u8)ini[i]);
+            free(t); return 1;
+        }
+    }
+    if (empieza(t, "el abrazo de ")) {
+        const char *rest = t + strlen("el abrazo de ");
+        const char *con = strstr(rest, " con ");
+        if (con) {
+            char *a = dup_recorte(rest, (size_t)(con - rest));
+            char *b = dup_recorte(con + 5, strlen(con + 5));
+            if (a && b && compilar_expresion(a) && compilar_expresion(b)) { emitir(OP_SUMA); ok = 1; }
+            free(a); free(b); free(t); return ok;
+        }
+    }
+    if (empieza(t, "lo que queda de ")) {
+        const char *rest = t + strlen("lo que queda de ");
+        const char *sin = strstr(rest, " sin ");
+        if (sin) {
+            char *a = dup_recorte(rest, (size_t)(sin - rest));
+            char *b = dup_recorte(sin + 5, strlen(sin + 5));
+            if (a && b && compilar_expresion(a) && compilar_expresion(b)) { emitir(OP_RESTA); ok = 1; }
+            free(a); free(b); free(t); return ok;
+        }
+    }
+    {
+        const char *repetida = strstr(t, " repetida ");
+        if (repetida) {
+            const char *veces = strstr(repetida, " veces");
+            if (veces) {
+                char *a = dup_recorte(t, (size_t)(repetida - t));
+                char *b = dup_recorte(repetida + strlen(" repetida "), (size_t)(veces - (repetida + strlen(" repetida "))));
+                if (a && b && compilar_expresion(a) && compilar_expresion(b)) { emitir(OP_MULTIPLICA); ok = 1; }
+                free(a); free(b); free(t); return ok;
+            }
+        }
+    }
+    {
+        const char *repartida = strstr(t, " repartida entre ");
+        if (repartida) {
+            char *a = dup_recorte(t, (size_t)(repartida - t));
+            char *b = dup_recorte(repartida + strlen(" repartida entre "), strlen(repartida + strlen(" repartida entre ")));
+            if (a && b && compilar_expresion(a) && compilar_expresion(b)) { emitir(OP_DIVIDE); ok = 1; }
+            free(a); free(b); free(t); return ok;
+        }
+    }
+    {
+        const char *nace = strstr(t, " nace en ");
+        if (nace) {
+            char *a = dup_recorte(t, (size_t)(nace - t));
+            char *b = dup_recorte(nace + strlen(" nace en "), strlen(nace + strlen(" nace en ")));
+            if (a && b && compilar_expresion(a) && compilar_expresion(b)) {
+                emitir(OP_PREFIJO);
+                ok = 1;
+            }
+            free(a); free(b); free(t); return ok;
+        }
+    }
+    {
+        char nombre[128];
+        copiar_nombre(t, strlen(t), nombre);
+        if (nombre[0]) {
+            emitir(OP_TRAE_NOMBRE);
+            emitir_u32(usar_nombre(nombre, strlen(nombre)));
+            free(t); return 1;
+        }
+    }
+    free(t);
+    return 0;
+}
+
 static void compilar_clausula(char *s) {
     s = recortar(s);
     size_t n = strlen(s);
@@ -346,6 +501,64 @@ static void procesar_linea(const char *linea_original) {
         }
     }
 
+    if (igual(s, "Fin.")) { ir("FIN\n"); emitir(OP_FIN); return; }
+    if (igual(s, "Trazo un silencio.")) { ir("SALIDA SALTO\n"); emitir(OP_ESCRIBE_SALTO); return; }
+    if (empieza(s, "Proclamo ") && termina_punto(s)) {
+        char *expr = dup_recorte(s + strlen("Proclamo "), strlen(s) - strlen("Proclamo ") - 1);
+        if (expr && compilar_expresion(expr)) {
+            emitir(OP_ESCRIBE_NUM);
+            free(expr);
+            ir("PROCLAMO\n");
+            return;
+        }
+        free(expr);
+    }
+    if (empieza(s, "Dejo la voz ") && termina_punto(s)) {
+        char *expr = dup_recorte(s + strlen("Dejo la voz "), strlen(s) - strlen("Dejo la voz ") - 1);
+        if (expr) { compilar_expresion(expr); free(expr); }
+        return;
+    }
+    {
+        char *vale = strstr(s, " vale ");
+        if (vale && termina_punto(s)) {
+            char nombre[128];
+            size_t ln = (size_t)(vale - s);
+            copiar_nombre(s, ln, nombre);
+            char *expr = dup_recorte(vale + 6, strlen(vale + 6) - 1);
+            if (expr && compilar_expresion(expr)) {
+                emitir(OP_GUARDA_NOMBRE);
+                emitir_u32(usar_nombre(nombre, strlen(nombre)));
+                free(expr);
+                ir("VALE %s\n", nombre);
+                return;
+            }
+            free(expr);
+        }
+    }
+    if (empieza(s, "Si ") && termina_punto(s)) {
+        const char *coma = strstr(s, ", ");
+        if (coma) {
+            char *cond = dup_recorte(s + 3, (size_t)(coma - (s + 3)));
+            char *clau = dup_recorte(coma + 2, strlen(coma + 2) - 1);
+            if (cond && clau) {
+                u32 parche;
+                char linea_clau[1024];
+                size_t lc = strlen(clau);
+                if (lc > sizeof(linea_clau) - 2) lc = sizeof(linea_clau) - 2;
+                memcpy(linea_clau, clau, lc);
+                linea_clau[lc] = 0;
+                if (linea_clau[0] >= 'a' && linea_clau[0] <= 'z') linea_clau[0] = (char)(linea_clau[0] - 'a' + 'A');
+                if (lc == 0 || linea_clau[lc - 1] != '.') { linea_clau[lc] = '.'; linea_clau[lc + 1] = 0; }
+                compilar_expresion(cond);
+                emitir(OP_SALTA_CERO_ES);
+                emitir_parche(&parche);
+                procesar_linea(linea_clau);
+                poner_u32(parche, (u32)largo_codigo);
+            }
+            free(cond); free(clau);
+            return;
+        }
+    }
     if (igual(s, "Nace la nada.")) { ir("NACE 0\n"); emitir(OP_NADA); return; }
     if (igual(s, "Aúno.") || igual(s, "Reúno.") || igual(s, "Sumo.")) { ir("SUMA\n"); emitir(OP_SUMA); return; }
     if (igual(s, "Sustraigo.") || igual(s, "Despojo.") || igual(s, "Resto.")) { ir("RESTA\n"); emitir(OP_RESTA); return; }
@@ -772,33 +985,28 @@ static void compilar_fuente(const u8 *texto, size_t largo) {
 static int compilar_a_archivo(const char *entrada, const char *salida) {
     size_t largo;
     u8 *texto = leer_archivo(entrada, &largo);
+    size_t tam_corredor;
+    size_t marca_largo;
+    const char *marca = "PROSODIA_OBRA\n";
+    FILE *f;
     if (!texto) {
         fprintf(stderr, "No se pudo leer %s\n", entrada);
         return 1;
     }
-    reiniciar_compilador();
-    modo_ir = 0;
-    compilar_fuente(texto, largo);
-    free(texto);
-    size_t tam_semilla = (size_t)(semilla_fin - semilla_inicio);
-    size_t total = tam_semilla + largo_codigo + 13;
-    u8 *salida_buf = malloc(total);
-    if (!salida_buf) return 1;
-    memcpy(salida_buf, semilla_inicio, tam_semilla);
-    memcpy(salida_buf + tam_semilla, codigo, largo_codigo);
-    u64 l = (u64)largo_codigo;
-    for (int k = 0; k < 8; k++) salida_buf[tam_semilla + largo_codigo + k] = (u8)((l >> (8 * k)) & 255);
-    memcpy(salida_buf + tam_semilla + largo_codigo + 8, "PRSB1", 5);
-    FILE *f = fopen(salida, "wb");
+    tam_corredor = (size_t)(corredor_fin - corredor_inicio);
+    marca_largo = strlen(marca);
+    f = fopen(salida, "wb");
     if (!f) {
         fprintf(stderr, "No se pudo escribir %s\n", salida);
-        free(salida_buf);
+        free(texto);
         return 1;
     }
-    fwrite(salida_buf, 1, total, f);
+    fwrite(corredor_inicio, 1, tam_corredor, f);
+    fwrite(marca, 1, marca_largo, f);
+    fwrite(texto, 1, largo, f);
     fclose(f);
     chmod(salida, 0755);
-    free(salida_buf);
+    free(texto);
     return 0;
 }
 
@@ -965,18 +1173,25 @@ static void analizar_ast(const u8 *texto, size_t largo) {
     free(toks);
 }
 
-static int ejecutar_programa(const char *entrada) {
-    char tmp[128];
-    snprintf(tmp, sizeof(tmp), "/tmp/prosodia-ejec-%ld", (long)getpid());
-    if (compilar_a_archivo(entrada, tmp) != 0) return 1;
-    execl(tmp, tmp, (char *)NULL);
-    perror("ejecutar");
-    return 127;
+int obra_generar_desde_texto(const char *texto, const char *salida);
+
+static int ejecutar_programa(const char *entrada, const char *salida) {
+    size_t largo = 0;
+    u8 *texto = leer_archivo(entrada, &largo);
+    int n;
+    if (!texto) {
+        fprintf(stderr, "No se pudo leer %s\n", entrada);
+        return 1;
+    }
+    n = obra_generar_desde_texto((const char *)texto, salida);
+    free(texto);
+    fprintf(stderr, "prosodia: %d palabras -> %s\n", n, salida);
+    return 0;
 }
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "Uso: prosodia <compilar|ejecutar|analizar|version>\n");
+        fprintf(stderr, "Uso: prosodia <ejecutar|compilar|analizar|version> poema.prs\n");
         return 1;
     }
     if (strcmp(argv[1], "version") == 0) {
@@ -995,8 +1210,15 @@ int main(int argc, char **argv) {
         return compilar_a_archivo(entrada, salida);
     }
     if (strcmp(argv[1], "ejecutar") == 0) {
+        const char *entrada = NULL;
+        const char *salida = "obra.ppm";
         if (argc < 3) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        return ejecutar_programa(argv[2]);
+        for (int i = 2; i < argc; i++) {
+            if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) { salida = argv[++i]; }
+            else if (!entrada) entrada = argv[i];
+        }
+        if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
+        return ejecutar_programa(entrada, salida);
     }
     if (strcmp(argv[1], "analizar") == 0) {
         int irflag = 0;

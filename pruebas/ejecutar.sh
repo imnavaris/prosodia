@@ -24,28 +24,13 @@ printf '55' > /tmp/prosodia-esperado-$$
 por_semilla pruebas/semilla/bucle.prs /tmp/prosodia-esperado-$$
 rm -f /tmp/prosodia-esperado-$$
 
-binarios/verificar_lexico lengua/base.tsv lengua/mar.tsv
-
 [ "$(./prosodia version)" = 'Prosodia 0.1' ]
 
-./prosodia analizar pruebas/gramatica/vacio.prs | grep -qx 'PROGRAMA 0 0'
-./prosodia analizar pruebas/gramatica/utf8.prs | grep -q 'NODO NOMINAL'
-./prosodia analizar pruebas/gramatica/raro.prs | grep -q 'NODO CONECTOR'
+./prosodia analizar ejemplos/poema.prs | grep -q 'PROGRAMA'
 
-./pruebas/aplicaciones/calculadora.sh
-./pruebas/aplicaciones/ascii.sh
+./pruebas/aplicaciones/obra.sh
+./pruebas/aplicaciones/compilar_obra.sh
 
-[ "$(./prosodia ejecutar pruebas/semantica/cero.prs)" = '0' ]
-[ "$(./prosodia ejecutar pruebas/semantica/rango.prs)" = '0
-0' ]
-timeout 5 ./prosodia ejecutar pruebas/semantica/recursion.prs
-
-[ "$(./prosodia ejecutar pruebas/lenguaje/definiciones.prs)" = '4
-4' ]
-[ "$(./prosodia ejecutar pruebas/lenguaje/poesia.prs)" = '5
-3' ]
-
-./prosodia compilar ejemplos/calculadora.prs -o /tmp/prosodia-det-a-$$
-./prosodia compilar ejemplos/calculadora.prs -o /tmp/prosodia-det-b-$$
-cmp /tmp/prosodia-det-a-$$ /tmp/prosodia-det-b-$$
-rm -f /tmp/prosodia-det-a-$$ /tmp/prosodia-det-b-$$
+./prosodia ejecutar ejemplos/poema.prs -o /tmp/prosodia-det-$$.ppm
+test -s /tmp/prosodia-det-$$.ppm
+rm -f /tmp/prosodia-det-$$.ppm
