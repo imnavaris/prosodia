@@ -1,8 +1,10 @@
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include <math.h>
+#include "texto.h"
 
 typedef enum { DOMINIO_NINGUNO=0,DOMINIO_AGUA,DOMINIO_FUEGO,DOMINIO_AIRE,DOMINIO_TIERRA,DOMINIO_LUZ,DOMINIO_SOMBRA,DOMINIO_CUERPO,DOMINIO_EMOCION,DOMINIO_MOVIMIENTO,DOMINIO_TIEMPO,DOMINIO_SONIDO,DOMINIO_FORMA,DOMINIO_VIDA,DOMINIO_MUERTE } dominio_poetico;
 typedef enum { CLASE_NINGUNA=0,CLASE_SUSTANTIVO,CLASE_VERBO,CLASE_ADJETIVO,CLASE_ADVERBIO,CLASE_OTRO } clase_palabra;
@@ -10,86 +12,242 @@ typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabr
 typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; } rasgos_poeticos;
 rasgos_poeticos clasificar_palabra(const char *palabra);
 
-#define W 768
-#define H 512
-typedef struct { float x,y,vx,vy,r,vida; unsigned char cr,cg,cb; dominio_poetico d; } P;
-typedef struct { float difusion,brillo,contraste,caos,niebla; unsigned char modo; } Estilo;
-typedef struct { P p[6000]; int n,dom[16],top1,top2; float g,v,l,o,cx,cy,z,h,fd; uint32_t s; unsigned char px[H][W][3]; Estilo es; } E;
+typedef struct { float x,y,vx,vy,r,vida; unsigned char cr,cg,cb,forma; dominio_poetico d; } P;
+typedef struct { float energia,calma,caos,niebla,tinta; unsigned char modo; } Estilo;
+typedef struct { rasgos_poeticos r; char w[64]; unsigned char pausa; } Op;
+typedef struct { P *p; Op *ops; unsigned char *px; int n,opn,opcap,pcap,dom[16],top1,top2,tick,an,al; float g,v,l,o,cx,cy,z,ox,oy; uint32_t s,base; Estilo es; } E;
 
+static uint32_t h32(uint32_t x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
 static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; return e->s=x; }
 static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
 static float cl(float v,float a,float b){ return v<a?a:(v>b?b:v); }
 static int eq(const char*a,const char*b){ return strcmp(a,b)==0; }
-static uint32_t h32(uint32_t x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
-static void pons(E *e,int sx,int sy,int r,int g,int b,int a){ unsigned char *q; int rr=r,gg=g,bb=b; if((unsigned)sx>=(unsigned)W||(unsigned)sy>=(unsigned)H) return; q=e->px[sy][sx]; if(e->es.modo==1 && a<40){ rr=(r*70+q[0]*30)/100; gg=(g*70+q[1]*30)/100; bb=(b*70+q[2]*30)/100; } if(e->es.modo==4 && a>30){ rr=(r*85+q[0]*15)/100; gg=(g*85+q[1]*15)/100; bb=(b*85+q[2]*15)/100; } q[0]=(unsigned char)((q[0]*(100-a)+rr*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+gg*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+bb*a)/100); }
-static void pon(E *e,int x,int y,int r,int g,int b,int a){ int jx=((int)(h32((uint32_t)(x*73856093u)^(uint32_t)(y*19349663u)^e->s)&3u)-1); int jy=((int)(h32((uint32_t)(x*19349663u)^(uint32_t)(y*83492791u)^e->s^1u)&3u)-1); int sx=(int)((x-e->cx)*e->z+W/2)+jx, sy=(int)((y-e->cy)*e->z+H/2)+jy; if(a>4 && (h32((uint32_t)(x*13+y*7)^e->s)&7u)==0) a-=2; pons(e,sx,sy,r,g,b,a); }
-static void cir(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr;y<=cy+rr;y++) for(x=cx-rr;x<=cx+rr;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=rr*rr) pon(e,x,y,r,g,b,a); }
+static uint32_t semilla_corrida(void){ FILE*f=fopen("/dev/urandom","rb"); uint32_t s=0; if(f){ if(fread(&s,sizeof(s),1,f)!=1) s=0; fclose(f); } if(!s) s=(uint32_t)time(NULL); return s; }
+static int dentro(E *e,int x,int y){ return (unsigned)x<(unsigned)e->an && (unsigned)y<(unsigned)e->al; }
+static void pxpon(E *e,int x,int y,int r,int g,int b,int a){ unsigned char *q; if(!dentro(e,x,y)||a<=0) return; if(a>100) a=100; q=e->px+(y*e->an+x)*3; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
+static void pon(E *e,int x,int y,int r,int g,int b,int a){ int jx=((int)(h32((uint32_t)(x*73856093u)^(uint32_t)(y*19349663u)^e->s)&3u)-1); int jy=((int)(h32((uint32_t)(x*19349663u)^(uint32_t)(y*83492791u)^e->s^1u)&3u)-1); float caos=e->es.caos*2.0f; int sx=(int)((x-e->cx)*e->z+e->an/2 + e->ox)+jx+(int)(caos*((int)(h32((uint32_t)x*13u^ (uint32_t)y*7u^e->s)&7u)-3)); int sy=(int)((y-e->cy)*e->z+e->al/2 + e->oy)+jy; if(a>4 && (h32((uint32_t)(x*13+y*7)^e->s)&7u)==0) a-=2; pxpon(e,sx,sy,r,g,b,a); }
 static void lin(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a){ int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy; for(;;){ pon(e,x0,y0,r,g,b,a); if(x0==x1&&y0==y1) break; { int e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;} } } }
-static void mancha(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x,rr=ra<1?1:ra; for(y=cy-rr-4;y<=cy+rr+4;y++) for(x=cx-rr-4;x<=cx+rr+4;x++){ float dx=(float)(x-cx),dy=(float)(y-cy),n=1.0f+((int)(h32((uint32_t)((x+cx)*11+(y+cy)*17)^e->s)&15u)-8)*(e->es.modo==2?0.012f:0.025f); float d2=(dx*dx+dy*dy)/(float)(rr*rr*n*n); if(d2<1.35f){ float t=1.0f-d2/1.35f; int aa=(int)(a*t*t*(0.82f+((h32((uint32_t)(x*3+y*5)^e->s)&15u)/100.0f))); if(e->es.modo==1) aa=(int)(aa*0.65f); if(e->es.modo==4) aa=(int)(aa*0.85f); if(aa>100) aa=100; if(aa>0) pon(e,x,y,r,g,b,aa); } } }
-static void luna(E *e,int cx,int cy,int r,int rr,int gg,int bb,int a){ int x,y,r2=r*4/5,dx=r/2; for(y=-r;y<=r;y++) for(x=-r;x<=r;x++) if(x*x+y*y<=r*r && (x-dx)*(x-dx)+y*y>=r2*r2) pon(e,cx+x,cy+y,rr,gg,bb,a); }
-static void estrella(E *e,int cx,int cy,int r,int rr,int gg,int bb,int a){ int i; float r2=r*0.4f; for(i=0;i<10;i++){ float a0=-1.5707963f+i*0.6283185f,a1=a0+0.6283185f; float d0=(i%2)?r:r2,d1=((i+1)%2)?r:r2; lin(e,cx+(int)(cosf(a0)*d0),cy+(int)(sinf(a0)*d0),cx+(int)(cosf(a1)*d1),cy+(int)(sinf(a1)*d1),rr,gg,bb,a); } }
+static void mancha(E *e,int cx,int cy,int rx,int ry,int r,int g,int b,int a){ int y,x,rrx=rx<1?1:rx,rry=ry<1?1:ry; for(y=cy-rry-3;y<=cy+rry+3;y++) for(x=cx-rrx-3;x<=cx+rrx+3;x++){ float dx=(float)(x-cx)/(float)rrx, dy=(float)(y-cy)/(float)rry; float n=1.0f+((int)(h32((uint32_t)((x+cx)*11+(y+cy)*17)^e->s)&15u)-8)*0.03f; float d2=(dx*dx+dy*dy)*n; if(d2<1.3f){ float t=1.0f-d2/1.3f; int aa=(int)(a*t*(0.75f+((h32((uint32_t)(x*5+y*3)^e->s)&15u)/100.0f))); if(e->es.modo==1) aa=(int)(aa*0.55f); if(e->es.modo==4) aa=(int)(aa*0.80f); if(aa>100) aa=100; if(aa>0) pon(e,x,y,r,g,b,aa); } } }
+static void anillo(E *e,int cx,int cy,int ra,int gr,int r,int g,int b,int a){ int y,x,rr=ra<2?2:ra; for(y=cy-rr-2;y<=cy+rr+2;y++) for(x=cx-rr-2;x<=cx+rr+2;x++){ float d=sqrtf((float)((x-cx)*(x-cx)+(y-cy)*(y-cy))); float t=fabsf(d-(float)rr); if(t<=(float)gr){ int aa=(int)(a*(1.0f-t/(float)(gr<1?1:gr))); if(aa>0) pon(e,x,y,r,g,b,aa); } } }
+static void bloque(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a){ int x,y,t; if(x0>x1){t=x0;x0=x1;x1=t;} if(y0>y1){t=y0;y0=y1;y1=t;} for(y=y0;y<=y1;y++) for(x=x0;x<=x1;x++){ int aa=a-((int)(h32((uint32_t)(x*9+y*11)^e->s)&7u)); if(aa>0) pon(e,x,y,r,g,b,aa); } }
+static void trazo(E *e,int x0,int y0,int x1,int y1,int r,int g,int b,int a,int gr){ int i; for(i=-gr;i<=gr;i++){ lin(e,x0+i,y0,x1+i,y1,r,g,b,a); if(gr>1) lin(e,x0,y0+i,x1,y1+i,r,g,b,a>2?a-2:a); } }
+static void grano(E *e,int cx,int cy,int ra,int r,int g,int b,int a,int n){ int i; for(i=0;i<n;i++){ int x=cx+((int)(R(e)%(unsigned)(ra*2+1))-ra); int y=cy+((int)(R(e)%(unsigned)(ra*2+1))-ra); pon(e,x,y,r,g,b,a); } }
 
-static uint32_t semilla_corrida(void){ FILE*f=fopen("/dev/urandom","rb"); uint32_t s=0; if(f){ fread(&s,sizeof(s),1,f); fclose(f); } if(!s) s=1; return s; }
-static void paleta(E *e,int *ar,int *ag,int *ab,int *br,int *bg,int *bb2){
-    int t=e->top1,s=e->top2;
-    if(t==DOMINIO_AGUA||s==DOMINIO_AGUA){ *ar=18;*ag=45;*ab=90; *br=30;*bg=120;*bb2=170; }
-    if(t==DOMINIO_FUEGO||s==DOMINIO_FUEGO){ *ar=40;*ag=12;*ab=18; *br=180;*bg=70;*bb2=30; }
-    if(t==DOMINIO_LUZ||s==DOMINIO_LUZ){ *ar=70;*ag=90;*ab=140; *br=240;*bg=210;*bb2=140; }
-    if(t==DOMINIO_SOMBRA||t==DOMINIO_MUERTE){ *ar=10;*ag=10;*ab=20; *br=70;*bg=60;*bb2=90; }
-    if(t==DOMINIO_TIERRA||t==DOMINIO_VIDA){ *ar=35;*ag=45;*ab=30; *br=90;*bg=140;*bb2=70; }
-    if(t==DOMINIO_EMOCION){ *ar=45;*ag=20;*ab=45; *br=190;*bg=90;*bb2=120; }
-    if(t==DOMINIO_AIRE){ *ar=40;*ag=70;*ab=120; *br=170;*bg=210;*bb2=240; }
-    if((t==DOMINIO_FUEGO&&s==DOMINIO_AGUA)||(t==DOMINIO_AGUA&&s==DOMINIO_FUEGO)){ *ar=15;*ag=25;*ab=45; *br=180;*bg=90;*bb2=60; }
-    if((t==DOMINIO_LUZ&&s==DOMINIO_SOMBRA)||(t==DOMINIO_SOMBRA&&s==DOMINIO_LUZ)){ *ar=8;*ag=10;*ab=25; *br=240;*bg=225;*bb2=170; }
-}
-
-static void fondo(E *e){ int y,x,ar=20,ag=24,ab=40,br=90,bg=120,bb=160,hz=(int)cl(e->h,120,H-120); paleta(e,&ar,&ag,&ab,&br,&bg,&bb); for(y=0;y<H;y++){ int r,g,b; if(y<hz){ float k=(float)y/(float)(hz<1?1:hz); r=(int)(ar+(br-ar)*k + e->l*40 - e->o*30); g=(int)(ag+(bg-ag)*k + e->l*25 - e->o*20); b=(int)(ab+(bb-ab)*k + e->l*20 - e->o*20); } else { float k=((float)(y-hz))/(float)(H-hz<1?1:H-hz); r=(int)(br*0.45f + 20*k + e->o*20); g=(int)(bg*0.45f + 25*k + e->l*8); b=(int)(bb*0.35f + 15*k); } r=(int)cl((float)r,0,255); g=(int)cl((float)g,0,255); b=(int)cl((float)b,0,255); for(x=0;x<W;x++){ float nx=(x-W*0.5f)/(W*0.5f); int rr=r+(int)(nx*8), gg=g+(int)(nx*4), bb2=b-(int)(nx*6); pons(e,x,y,(int)cl(rr,0,255),(int)cl(gg,0,255),(int)cl(bb2,0,255),100); } } for(x=0;x<W;x++){ int yy=hz+(int)(sinf(x*0.02f)*4); pons(e,x,yy,255,240,200,8); pons(e,x,yy+1,255,240,200,4); } }
-
-static void aplicar_estilo(E *e,const char*w){ if(eq(w,"acuarela")){ e->es.modo=1; e->es.difusion=cl(e->es.difusion+.35f,0,1); e->es.niebla=cl(e->es.niebla+.08f,0,1);} if(eq(w,"óleo")||eq(w,"oleo")){ e->es.modo=4; e->es.contraste=cl(e->es.contraste+.2f,0,1);} if(eq(w,"tinta")){ e->es.modo=2; e->es.contraste=cl(e->es.contraste+.35f,0,1);} if(eq(w,"neón")||eq(w,"neon")){ e->es.modo=3; e->es.brillo=cl(e->es.brillo+.4f,0,1);} if(eq(w,"bruma")||eq(w,"niebla")){ e->es.niebla=cl(e->es.niebla+.28f,0,1);} if(eq(w,"oscuro")||eq(w,"sombras")) e->o+=.12f; if(eq(w,"brillante")||eq(w,"luz")) e->l+=.12f; if(eq(w,"caos")) e->es.caos=cl(e->es.caos+.3f,0,1); if(eq(w,"calma")) e->es.caos=cl(e->es.caos-.2f,0,1); }
-
-static void escena(E *e,rasgos_poeticos r,int idx){ int i,c=1+r.intensidad+(r.numero==NUMERO_PLURAL?3:0); uint32_t h=2166136261u; (void)idx; for(i=0;i<c;i++){ P p; memset(&p,0,sizeof(p)); p.x=rf(e,60,W-60); p.y=rf(e,60,H-60); p.vx=rf(e,-.8f,.8f); p.vy=rf(e,-.8f,.8f); p.r=10+rf(e,0,18)+r.intensidad*3; p.vida=180+rf(e,0,160); p.d=r.dominio; h=h32(h^(uint32_t)i*97u^(uint32_t)r.dominio*131u);
-        if(r.dominio==DOMINIO_AGUA){ p.cr=45+(h%35); p.cg=120+(h%60); p.cb=190+(h%50); p.y=rf(e,e->h+30,H-40); p.vx=rf(e,-1.6f,1.6f); p.vy=rf(e,-.05f,.05f); for(int k=0;k<6;k++) mancha(e,(int)(p.x+k*18-45),(int)(e->h+25+(k%3)*18),55+(int)(R(e)%40),55,140,210,8); }
-        else if(r.dominio==DOMINIO_FUEGO){ p.cr=245; p.cg=(unsigned char)(100+(R(e)%100)); p.cb=35; p.y=rf(e,e->h-40,H-80); p.vy=rf(e,-1.8f,-.4f); e->l+=.015f; mancha(e,(int)p.x,(int)p.y,50+(int)(R(e)%50),240,120,40,10); }
-        else if(r.dominio==DOMINIO_AIRE){ p.cr=210; p.cg=230; p.cb=245; p.y=rf(e,40,e->h-40); p.vx=rf(e,0.4f,1.6f); p.vy=rf(e,-.1f,.1f); mancha(e,(int)p.x,(int)p.y,90+(int)(R(e)%80),215,230,245,4); }
-        else if(r.dominio==DOMINIO_TIERRA){ p.cr=85+(h%30); p.cg=115+(h%30); p.cb=60; p.y=rf(e,e->h+20,H-30); p.vx*=.1f; p.vy*=.1f; mancha(e,(int)p.x,(int)(e->h+60+rf(e,0,80)),90+(int)(R(e)%80),75,115,60,10); }
-        else if(r.dominio==DOMINIO_LUZ){ p.cr=255; p.cg=245; p.cb=200; p.y=rf(e,60,e->h-20); e->l+=.04f; if(i==0) mancha(e,(int)rf(e,W*0.25f,W*0.75f),(int)rf(e,90,e->h-60),80+(int)(R(e)%50),255,240,200,14); if((h&3)==0) luna(e,(int)rf(e,W*0.2f,W*0.8f),(int)rf(e,80,e->h-80),30+R(e)%18,255,248,220,30); else if((h&3)==1) estrella(e,(int)p.x,(int)p.y,14+R(e)%10,255,248,210,35); }
-        else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ p.cr=30; p.cg=25; p.cb=45; p.y=rf(e,e->h-60,H-50); e->o+=.04f; mancha(e,(int)p.x,(int)p.y,80+(int)(R(e)%70),25,22,40,10); }
-        else if(r.dominio==DOMINIO_VIDA){ p.cr=80+(h%25); p.cg=175+(h%45); p.cb=85; p.y=rf(e,e->h-10,H-50); mancha(e,(int)p.x,(int)p.y,60+(int)(R(e)%50),75,175,85,9); if(i%2==0) for(int k=0;k<5;k++) lin(e,(int)p.x,(int)(e->h+40),(int)(p.x+rf(e,-60,60)),(int)(e->h-rf(e,40,160)),55,135,65,10); }
-        else if(r.dominio==DOMINIO_EMOCION){ p.cr=215; p.cg=90+(h%60); p.cb=135+(h%40); mancha(e,(int)p.x,(int)p.y,90+(int)(R(e)%90),220,95,140,7); }
-        else if(r.dominio==DOMINIO_CUERPO){ p.cr=220; p.cg=180; p.cb=150; p.x=rf(e,W*0.35f,W*0.65f); p.y=rf(e,H*0.25f,H*0.8f); mancha(e,(int)p.x,(int)p.y,60+(int)(R(e)%50),220,180,150,8); }
-        else if(r.dominio==DOMINIO_MOVIMIENTO){ p.cr=255; p.cg=220; p.cb=120; p.vx=rf(e,-3,3); p.vy=rf(e,-1.5f,1.5f); for(int k=0;k<8;k++) lin(e,(int)(p.x-p.vx*k*10),(int)(p.y-p.vy*k*10),(int)(p.x-p.vx*(k+1)*10),(int)(p.y-p.vy*(k+1)*10),255,220,120,6); }
-        else { p.cr=160+(h%70); p.cg=150+((h/7)%70); p.cb=170+((h/13)%70); mancha(e,(int)p.x,(int)p.y,70+(int)(R(e)%70),p.cr,p.cg,p.cb,6); }
-        if(e->n<6000) e->p[e->n++]=p;
+static void paleta_dom(E *e,int dom,int *r,int *g,int *b){
+    switch(dom){
+        case DOMINIO_AGUA: *r=40+((int)(e->base%30)); *g=130; *b=200; break;
+        case DOMINIO_FUEGO: *r=235; *g=110+((int)(e->base%50)); *b=35; break;
+        case DOMINIO_AIRE: *r=190; *g=220; *b=240; break;
+        case DOMINIO_TIERRA: *r=120; *g=105; *b=65; break;
+        case DOMINIO_LUZ: *r=255; *g=240; *b=190; break;
+        case DOMINIO_SOMBRA: *r=35; *g=30; *b=55; break;
+        case DOMINIO_CUERPO: *r=220; *g=175; *b=145; break;
+        case DOMINIO_EMOCION: *r=210; *g=90; *b=130; break;
+        case DOMINIO_MOVIMIENTO: *r=255; *g=210; *b=90; break;
+        case DOMINIO_TIEMPO: *r=160; *g=160; *b=190; break;
+        case DOMINIO_SONIDO: *r=140; *g=200; *b=220; break;
+        case DOMINIO_FORMA: *r=200; *g=200; *b=200; break;
+        case DOMINIO_VIDA: *r=85; *g=185; *b=95; break;
+        case DOMINIO_MUERTE: *r=45; *g=35; *b=45; break;
+        default: *r=150+((int)(e->base%70)); *g=140+((int)((e->base>>8)%70)); *b=160+((int)((e->base>>16)%70)); break;
     }
 }
 
-static void paso(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; if(p->vida<=0) continue; p->vy+=e->g; p->vx+=e->v*.01f; if(p->d==DOMINIO_FUEGO) p->vy-=.08f; if(p->d==DOMINIO_AGUA){ if(p->y>e->h+10) p->vy-=.03f; p->vx*=.99f; } if(p->d==DOMINIO_AIRE) p->vx+=.03f; p->x+=p->vx; p->y+=p->vy; if(p->x<0)p->x+=W; if(p->x>W-1)p->x-=W; if(p->y<0)p->y+=H; if(p->y>H-1)p->y-=H; p->vida-=1; } }
-static void dib(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; int a,ra; if(p->vida<=0) continue; a=(int)(10+p->vida*.18f+e->es.brillo*10); if(a>60)a=60; ra=(int)(p->r*e->z); if(ra<1)ra=1; if(e->es.modo==2) lin(e,(int)(p->x-p->vx*3),(int)(p->y-p->vy*3),(int)p->x,(int)p->y,p->cr/3,p->cg/3,p->cb/3,a);
-        else if(e->es.modo==3){ cir(e,(int)p->x,(int)p->y,ra+3,p->cr,p->cg,p->cb,a/4+2); pon(e,(int)p->x,(int)p->y,255,255,255,a/2); }
-        else if(e->es.modo==1) mancha(e,(int)p->x,(int)p->y,ra+4,p->cr,p->cg,p->cb,a/2);
-        else if(e->es.modo==4) mancha(e,(int)p->x,(int)p->y,ra+2,p->cr,p->cg,p->cb,a/2+8);
-        else { lin(e,(int)(p->x-p->vx*3),(int)(p->y-p->vy*3),(int)p->x,(int)p->y,p->cr,p->cg,p->cb,a/3); cir(e,(int)p->x,(int)p->y,ra,p->cr,p->cg,p->cb,a/2); } } }
-static void post(E *e){ int y,x; if(e->es.modo==1||e->es.modo==4){ for(y=1;y<H-1;y++) for(x=1;x<W-1;x++){ int c; for(c=0;c<3;c++){ int v=(e->px[y][x][c]*60 + e->px[y][x-1][c]*10 + e->px[y][x+1][c]*10 + e->px[y-1][x][c]*10 + e->px[y+1][x][c]*10)/100; e->px[y][x][c]=(unsigned char)v; } } }
-    for(y=0;y<H;y++) for(x=0;x<W;x++){ int r=e->px[y][x][0]+(int)(e->l*18)-(int)(e->o*20), g=e->px[y][x][1]+(int)(e->l*14)-(int)(e->o*18), b=e->px[y][x][2]+(int)(e->l*10)-(int)(e->o*16); float dx=(x-W/2)/(float)(W/2), dy=(y-H/2)/(float)(H/2), v=1.0f-(dx*dx+dy*dy)*(0.25f+e->es.contraste*.2f); r=(int)(r*v); g=(int)(g*v); b=(int)(b*v); if(e->es.niebla>0){ r=(int)(r*(1-e->es.niebla)+200*e->es.niebla); g=(int)(g*(1-e->es.niebla)+210*e->es.niebla); b=(int)(b*(1-e->es.niebla)+225*e->es.niebla);} { int n=((int)(h32((uint32_t)x*73856093u^(uint32_t)y*19349663u^e->s)&7)-3); r+=n; g+=n; b+=n; } e->px[y][x][0]=(unsigned char)cl((float)r,0,255); e->px[y][x][1]=(unsigned char)cl((float)g,0,255); e->px[y][x][2]=(unsigned char)cl((float)b,0,255);} }
-static void copiar_palabra(const char *s,size_t n,char *out){ size_t i,j=0; for(i=0;i<n&&j+1<128;i++){ unsigned char c=(unsigned char)s[i]; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ if(c>='A'&&c<='Z') c=(unsigned char)(c-'A'+'a'); out[j++]=(char)c; } } out[j]=0; }
-static void guardar(E *e,const char *ruta){ FILE *f=fopen(ruta,"wb"); int y,x; if(!f) return; fprintf(f,"P6\n%d %d\n255\n",W,H); for(y=0;y<H;y++) for(x=0;x<W;x++){ fputc(e->px[y][x][0],f); fputc(e->px[y][x][1],f); fputc(e->px[y][x][2],f); } fclose(f); }
-static void marco(E*e,const char*salida,int k){ char ruta[512]; const char *ext=strstr(salida,".ppm"); int base=ext?(int)(ext-salida):(int)strlen(salida); snprintf(ruta,sizeof(ruta),"%.*s_%02d.ppm",base,salida,k); guardar(e,ruta); }
-
-int obra_generar_desde_texto(const char *texto,const char *salida){
-    E e; const char *p=texto; int total=0,verso=0,i; uint32_t base=2166136261u,corrida=semilla_corrida(); memset(&e,0,sizeof(e)); e.cx=W/2; e.cy=H/2; e.z=1.0f; e.h=H*0.62f; e.es.difusion=.35f; e.es.brillo=.3f; e.es.contraste=.2f;
-    for(i=0;i<16;i++) e.dom[i]=0;
-    while(*p){ unsigned char c=(unsigned char)*p; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); e.dom[(int)r.dominio]++; aplicar_estilo(&e,w); base^=(uint32_t)(unsigned char)w[0]*((uint32_t)verso+1); base*=16777619u; } continue; } p++; }
-    e.s = base ^ (corrida & 0xffu);
-    e.l += ((float)(corrida & 0x1f) - 16.0f) * 0.003f;
-    e.o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.003f;
-    e.h += ((float)((corrida >> 16) & 0x1f) - 16.0f) * 0.8f;
-    e.cx += ((float)((corrida >> 5) & 0xf) - 8.0f) * 1.5f;
-    e.top1=DOMINIO_LUZ; e.top2=DOMINIO_AIRE; for(i=1;i<16;i++){ if(e.dom[i]>e.dom[e.top1]){ e.top2=e.top1; e.top1=i; } else if(i!=e.top1 && e.dom[i]>e.dom[e.top2]) e.top2=i; }
-    fondo(&e); p=texto; verso=0;
-    while(*p){ unsigned char c=(unsigned char)*p; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); escena(&e,r,total); total++; for(i=0;i<4+(total%3);i++){ paso(&e); dib(&e);} } continue; }
-        if(c=='\n'){ verso++; for(i=0;i<10;i++){ paso(&e); dib(&e);} if((verso%2)==0) marco(&e,salida,verso/2); }
-        else if(c=='.'||c==';'||c==':'){ for(i=0;i<8;i++){ paso(&e); dib(&e);} }
-        else if(c==','){ for(i=0;i<3;i++){ paso(&e); dib(&e);} }
-        p++; }
-    for(i=0;i<30;i++){ paso(&e); dib(&e);} post(&e); guardar(&e,salida); return total;
+static void fondo(E *e){
+    int x,y,r1,g1,b1,r2,g2,b2;
+    paleta_dom(e,e->top1,&r1,&g1,&b1);
+    paleta_dom(e,e->top2,&r2,&g2,&b2);
+    for(y=0;y<e->al;y++) for(x=0;x<e->an;x++){
+        float nx=(float)x/(float)(e->an<1?1:e->an), ny=(float)y/(float)(e->al<1?1:e->al);
+        float m=0.5f+0.5f*sinf(nx*3.14159f + (float)e->base*0.00001f);
+        float n=0.5f+0.5f*cosf(ny*2.4f + nx*1.2f);
+        int r=(int)(r1*(1.0f-m)*0.45f + r2*m*0.35f + 18*n);
+        int g=(int)(g1*(1.0f-m)*0.45f + g2*m*0.35f + 18*n);
+        int b=(int)(b1*(1.0f-m)*0.45f + b2*m*0.35f + 22*n);
+        pxpon(e,x,y,(int)cl((float)r,0,255),(int)cl((float)g,0,255),(int)cl((float)b,0,255),100);
+    }
 }
+
+static void aplicar_estilo(E *e,const char*w){
+    if(eq(w,"acuarela")){ e->es.modo=1; e->es.niebla=cl(e->es.niebla+.08f,0,1); }
+    if(eq(w,"óleo")||eq(w,"oleo")){ e->es.modo=4; e->es.tinta=cl(e->es.tinta+.2f,0,1); }
+    if(eq(w,"tinta")){ e->es.modo=2; e->es.tinta=cl(e->es.tinta+.3f,0,1); }
+    if(eq(w,"neón")||eq(w,"neon")){ e->es.modo=3; e->es.energia=cl(e->es.energia+.3f,0,2); }
+    if(eq(w,"bruma")||eq(w,"niebla")){ e->es.niebla=cl(e->es.niebla+.25f,0,1); }
+    if(eq(w,"oscuro")||eq(w,"oscuridad")||eq(w,"sombras")) e->o+=.12f;
+    if(eq(w,"brillante")||eq(w,"luz")) e->l+=.12f;
+    if(eq(w,"caos")) e->es.caos=cl(e->es.caos+.25f,0,1);
+    if(eq(w,"calma")||eq(w,"quieto")||eq(w,"quieta")) e->es.calma=cl(e->es.calma+.25f,0,1);
+    if(eq(w,"rápido")||eq(w,"rapido")||eq(w,"veloz")) e->es.energia=cl(e->es.energia+.25f,0,2);
+    if(eq(w,"lento")||eq(w,"lenta")) e->es.calma=cl(e->es.calma+.15f,0,1);
+}
+
+static int es_oscura(const char*w){ return eq(w,"miedo")||eq(w,"temor")||eq(w,"pavor")||eq(w,"oscuridad")||eq(w,"oscuro")||eq(w,"sombra")||eq(w,"sombras")||eq(w,"noche")||eq(w,"muerte")||eq(w,"vacío")||eq(w,"vacio"); }
+static int es_mov(const char*w){ return eq(w,"baila")||eq(w,"bailar")||eq(w,"danza")||eq(w,"correr")||eq(w,"corre")||eq(w,"vuela")||eq(w,"volar")||eq(w,"gira")||eq(w,"mover")||eq(w,"movimiento")||eq(w,"propaga")||eq(w,"cae")||eq(w,"salta"); }
+
+static void mutar_estado(E *e,rasgos_poeticos r,const char*w){
+    if(r.dominio==DOMINIO_LUZ) e->l+=.03f;
+    if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE) e->o+=.04f;
+    if(r.dominio==DOMINIO_FUEGO){ e->l+=.015f; e->es.caos+=.005f; }
+    if(r.dominio==DOMINIO_AGUA) e->es.niebla=cl(e->es.niebla+.01f,0,1);
+    if(r.dominio==DOMINIO_AIRE) e->v+=.15f;
+    if(r.dominio==DOMINIO_MOVIMIENTO) e->es.energia=cl(e->es.energia+.10f,0,2);
+    if(r.dominio==DOMINIO_EMOCION) e->es.caos=cl(e->es.caos+.01f,0,1);
+    if(r.clase==CLASE_VERBO) e->es.energia=cl(e->es.energia+.04f,0,2);
+    if(r.numero==NUMERO_PLURAL) e->z*=0.997f;
+    if(es_oscura(w)){ e->o+=.035f; e->es.niebla=cl(e->es.niebla+.02f,0,1); }
+    if(es_mov(w)) e->es.energia=cl(e->es.energia+.12f,0,2);
+}
+
+static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
+    int i,c=1+r.intensidad+(r.numero==NUMERO_PLURAL?2:0);
+    uint32_t h=h32((uint32_t)idx*2654435761u ^ e->base ^ (uint32_t)r.dominio*97u);
+    float fase=(float)e->tick*0.06f + (float)idx*0.3f;
+    for(i=0;i<c;i++){
+        int pr,pg,pb; float x,y,vx,vy,rad,rad2; int forma;
+        paleta_dom(e,r.dominio,&pr,&pg,&pb);
+        x=rf(e,40,(float)e->an-40); y=rf(e,40,(float)e->al-40);
+        vx=rf(e,-1.2f,1.2f)*(1.0f+e->es.energia-e->es.calma*0.5f); vy=rf(e,-1.0f,1.0f)*(1.0f+e->es.energia-e->es.calma*0.5f);
+        rad=8+rf(e,0,28)+r.intensidad*6; rad2=rad*(0.35f+((h>>(i&7))&7u)*0.12f);
+        forma=(int)((h>>((i*3)&15))%5u);
+        if(es_oscura(w)){ pr=(pr*30)/100; pg=(pg*30)/100; pb=(pb*45+40)/100; }
+        if(r.dominio==DOMINIO_AGUA){ y=rf(e,e->al*0.35f,(float)e->al-30); vx=rf(e,-2.2f,2.2f); vy=rf(e,-.2f,.2f); forma=2; }
+        else if(r.dominio==DOMINIO_FUEGO){ y=rf(e,e->al*0.25f,(float)e->al-40); vy=rf(e,-2.5f,-.3f)-e->es.energia*.3f; forma=4; }
+        else if(r.dominio==DOMINIO_AIRE){ y=rf(e,20,e->al*0.7f); vx=rf(e,.4f,2.2f); vy=rf(e,-.2f,.2f); forma=2; }
+        else if(r.dominio==DOMINIO_TIERRA){ y=rf(e,e->al*0.45f,(float)e->al-20); vx*=.2f; vy*=.2f; forma=0; }
+        else if(r.dominio==DOMINIO_LUZ){ y=rf(e,20,e->al*0.65f); forma=1; }
+        else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ y=rf(e,e->al*0.25f,(float)e->al-20); forma=0; }
+        else if(r.dominio==DOMINIO_MOVIMIENTO){ forma=2; vx=rf(e,-3.5f,3.5f); vy=rf(e,-2.0f,2.0f); }
+        else if(r.dominio==DOMINIO_FORMA){ forma=(int)(h%4u); }
+        if(es_mov(w)) forma=2;
+        x+=sinf(fase+i*0.7f)*20.0f*e->es.energia;
+        y+=cosf(fase*0.8f+i*0.5f)*12.0f*e->es.energia;
+        if(forma==0){ mancha(e,(int)x,(int)y,(int)rad,(int)rad2,pr,pg,pb,10+r.intensidad*2); grano(e,(int)x,(int)y,(int)rad,pr,pg,pb,6,8+r.intensidad*4); }
+        else if(forma==1){ anillo(e,(int)x,(int)y,(int)rad,(int)(2+rad*0.15f),pr,pg,pb,14); mancha(e,(int)x,(int)y,(int)(rad*0.35f),(int)(rad*0.35f),pr,pg,pb,6); }
+        else if(forma==2){ int len=(int)(rad*2.5f+e->es.energia*18); trazo(e,(int)(x-vx*len*0.2f),(int)(y-vy*len*0.2f),(int)(x+vx*len*0.2f),(int)(y+vy*len*0.2f),pr,pg,pb,10+r.intensidad*2,(int)(1+rad*0.08f)); }
+        else if(forma==3){ bloque(e,(int)(x-rad),(int)(y-rad2),(int)(x+rad),(int)(y+rad2),pr,pg,pb,8+r.intensidad*2); }
+        else { grano(e,(int)x,(int)y,(int)(rad*2.2f),pr,pg,pb,10,20+r.intensidad*10); mancha(e,(int)x,(int)y,(int)(rad*0.8f),(int)(rad*1.3f),pr,pg,pb,7); }
+        if(e->n<e->pcap){ P p; memset(&p,0,sizeof(p)); p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.r=rad*0.4f; p.vida=120+rf(e,0,140); p.cr=(unsigned char)cl((float)pr,0,255); p.cg=(unsigned char)cl((float)pg,0,255); p.cb=(unsigned char)cl((float)pb,0,255); p.d=r.dominio; p.forma=(unsigned char)forma; e->p[e->n++]=p; }
+    }
+}
+
+static void paso(E *e){ int i; float efr=e->es.energia-e->es.calma*0.5f; if(efr<0) efr=0; for(i=0;i<e->n;i++){ P *p=&e->p[i]; if(p->vida<=0) continue; p->vy+=e->g*0.02f; p->vx+=e->v*0.003f; if(p->d==DOMINIO_FUEGO) p->vy-=0.05f*(1.0f+efr); if(p->d==DOMINIO_AGUA){ if(p->y>e->al*0.55f) p->vy-=0.02f; p->vx*=0.995f; } if(p->d==DOMINIO_AIRE) p->vx+=0.02f*(1.0f+efr); if(p->d==DOMINIO_MOVIMIENTO){ p->vx*=1.01f; p->vy*=1.01f; } p->x+=p->vx*(0.7f+efr*0.5f); p->y+=p->vy*(0.7f+efr*0.5f); if(p->x<-20)p->x+=e->an+40; if(p->x>e->an+20)p->x-=e->an+40; if(p->y<-20)p->y+=e->al+40; if(p->y>e->al+20)p->y-=e->al+40; p->vida-=1; } }
+
+static void dib(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; int a,ra; if(p->vida<=0) continue; a=(int)(6+p->vida*0.10f+e->es.energia*6); if(a>55) a=55; ra=(int)(p->r*(0.8f+e->z*0.2f)); if(ra<1) ra=1; if(e->es.modo==2) trazo(e,(int)(p->x-p->vx*4),(int)(p->y-p->vy*4),(int)p->x,(int)p->y,p->cr/4,p->cg/4,p->cb/4,a,1);
+        else if(e->es.modo==3){ anillo(e,(int)p->x,(int)p->y,ra+2,2,p->cr,p->cg,p->cb,a/2+2); pxpon(e,(int)((p->x-e->cx)*e->z+e->an/2+e->ox),(int)((p->y-e->cy)*e->z+e->al/2+e->oy),255,255,255,a/2); }
+        else if(e->es.modo==1) mancha(e,(int)p->x,(int)p->y,ra+4,ra+3,p->cr,p->cg,p->cb,a/2);
+        else if(e->es.modo==4) mancha(e,(int)p->x,(int)p->y,ra+2,ra+2,p->cr,p->cg,p->cb,a/2+6);
+        else { if(p->forma==2) trazo(e,(int)(p->x-p->vx*3),(int)(p->y-p->vy*3),(int)p->x,(int)p->y,p->cr,p->cg,p->cb,a/2,1);
+               else if(p->forma==3) bloque(e,(int)(p->x-ra),(int)(p->y-ra/2),(int)(p->x+ra),(int)(p->y+ra/2),p->cr,p->cg,p->cb,a/3);
+               else mancha(e,(int)p->x,(int)p->y,ra,ra/2+1,p->cr,p->cg,p->cb,a/3); } } }
+
+static void post(E *e){ int x,y; if(e->es.modo==1||e->es.modo==4||e->es.niebla>0.2f){ int reps=(e->es.modo==1||e->es.modo==4)?1:0; for(int k=0;k<=reps;k++) for(y=1;y<e->al-1;y++) for(x=1;x<e->an-1;x++){ int c; for(c=0;c<3;c++){ unsigned char *q=e->px+(y*e->an+x)*3; int v=(q[c]*58 + q[c-3]*10 + q[c+3]*10 + q[c-e->an*3]*11 + q[c+e->an*3]*11)/100; q[c]=(unsigned char)v; } } }
+    for(y=0;y<e->al;y++) for(x=0;x<e->an;x++){ unsigned char *q=e->px+(y*e->an+x)*3; int r=q[0]+(int)(e->l*18)-(int)(e->o*26), g=q[1]+(int)(e->l*14)-(int)(e->o*22), b=q[2]+(int)(e->l*10)-(int)(e->o*18); float dx=(x-e->an/2)/(float)(e->an/2), dy=(y-e->al/2)/(float)(e->al/2), v=1.0f-(dx*dx+dy*dy)*(0.18f+e->es.caos*0.08f); r=(int)(r*v); g=(int)(g*v); b=(int)(b*v); if(e->es.niebla>0){ float n=e->es.niebla*0.35f; r=(int)(r*(1-n)+200*n); g=(int)(g*(1-n)+210*n); b=(int)(b*(1-n)+225*n);} { int n=((int)(h32((uint32_t)x*73856093u^(uint32_t)y*19349663u^e->s)&7u)-3); r+=n; g+=n; b+=n; } q[0]=(unsigned char)cl((float)r,0,255); q[1]=(unsigned char)cl((float)g,0,255); q[2]=(unsigned char)cl((float)b,0,255);} }
+
+static void u32be(unsigned char *b,uint32_t v){ b[0]=(unsigned char)(v>>24); b[1]=(unsigned char)(v>>16); b[2]=(unsigned char)(v>>8); b[3]=(unsigned char)v; }
+static void adler32(const unsigned char *d,size_t n,uint32_t *a1,uint32_t *a2){ size_t i; for(i=0;i<n;i++){ *a1=(*a1+d[i])%65521u; *a2=(*a2+*a1)%65521u; } }
+static int png_chunk(FILE *f,const char *tipo,const unsigned char *data,size_t n){ unsigned char len[4],crc[4]; uint32_t c=0xffffffffu; size_t i; u32be(len,(uint32_t)n); if(fwrite(len,1,4,f)!=4) return -1; if(fwrite(tipo,1,4,f)!=4) return -1; if(n && fwrite(data,1,n,f)!=n) return -1; for(i=0;i<4;i++){ uint32_t k=(c^(unsigned char)tipo[i])&0xffu; int j; for(j=0;j<8;j++) k=(k&1u)?(0xedb88320u^(k>>1)):(k>>1); c=(c>>8)^k; } for(i=0;i<n;i++){ uint32_t k=(c^data[i])&0xffu; int j; for(j=0;j<8;j++) k=(k&1u)?(0xedb88320u^(k>>1)):(k>>1); c=(c>>8)^k; } u32be(crc,c^0xffffffffu); if(fwrite(crc,1,4,f)!=4) return -1; return 0; }
+
+static int guardar_png(E *e,const char *ruta){
+    FILE *f=fopen(ruta,"wb"); static const unsigned char sig[8]={137,80,78,71,13,10,26,10};
+    unsigned char ihdr[13]; size_t rawn=(size_t)e->al*((size_t)e->an*3+1); unsigned char *raw,*z; size_t zcap,zn=0,off=0; uint32_t a1=1,a2=0; int y;
+    if(!f) return -1;
+    if(fwrite(sig,1,8,f)!=8){ fclose(f); return -1; }
+    u32be(ihdr,(uint32_t)e->an); u32be(ihdr+4,(uint32_t)e->al); ihdr[8]=8; ihdr[9]=2; ihdr[10]=0; ihdr[11]=0; ihdr[12]=0;
+    if(png_chunk(f,"IHDR",ihdr,13)!=0){ fclose(f); return -1; }
+    raw=(unsigned char*)malloc(rawn); if(!raw){ fclose(f); return -1; }
+    for(y=0;y<e->al;y++){ raw[(size_t)y*((size_t)e->an*3+1)]=0; memcpy(raw+(size_t)y*((size_t)e->an*3+1)+1,e->px+(size_t)y*(size_t)e->an*3,(size_t)e->an*3); }
+    adler32(raw,rawn,&a1,&a2);
+    zcap=rawn + (rawn/65535+2)*5 + 6;
+    z=(unsigned char*)malloc(zcap); if(!z){ free(raw); fclose(f); return -1; }
+    z[zn++]=0x78; z[zn++]=0x01;
+    while(off<rawn){ size_t n=rawn-off; int fin; if(n>65535) n=65535; fin=(off+n==rawn); z[zn++]=(unsigned char)fin; z[zn++]=(unsigned char)(n&0xff); z[zn++]=(unsigned char)((n>>8)&0xff); z[zn++]=(unsigned char)((~n)&0xff); z[zn++]=(unsigned char)(((~n)>>8)&0xff); memcpy(z+zn,raw+off,n); zn+=n; off+=n; }
+    u32be(z+zn,(a2<<16)|a1); zn+=4;
+    if(png_chunk(f,"IDAT",z,zn)!=0){ free(z); free(raw); fclose(f); return -1; }
+    if(png_chunk(f,"IEND",NULL,0)!=0){ free(z); free(raw); fclose(f); return -1; }
+    free(z); free(raw);
+    if(fclose(f)!=0) return -1;
+    return 0;
+}
+
+static int guardar(E *e,const char *ruta){
+    const char *ext=strrchr(ruta,'.');
+    if(ext && strcmp(ext,".png")==0) return guardar_png(e,ruta);
+    FILE *f=fopen(ruta,"wb"); int y; if(!f) return -1;
+    fprintf(f,"P6\n%d %d\n255\n",e->an,e->al);
+    for(y=0;y<e->al;y++){ if(fwrite(e->px+(size_t)y*(size_t)e->an*3,1,(size_t)e->an*3,f)!=(size_t)e->an*3){ fclose(f); return -1; } }
+    if(fclose(f)!=0) return -1;
+    return 0;
+}
+
+static int agregar_op(E *e,rasgos_poeticos r,const char*w,unsigned char pausa){
+    if(e->opn>=e->opcap) return 0;
+    e->ops[e->opn].r=r;
+    e->ops[e->opn].pausa=pausa;
+    if(w) prosodia_copiar_palabra(w,strlen(w),e->ops[e->opn].w,sizeof(e->ops[e->opn].w));
+    else e->ops[e->opn].w[0]=0;
+    e->opn++;
+    return 1;
+}
+
+static void parsear(E *e,const char *texto){
+    const char *p=texto;
+    while(*p){
+        unsigned char c=(unsigned char)*p;
+        if(prosodia_es_letra(c)){
+            const char *ini=p; char w[128];
+            while(*p && prosodia_es_letra((unsigned char)*p)) p++;
+            prosodia_copiar_palabra(ini,(size_t)(p-ini),w,sizeof(w));
+            if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); if(r.dominio>=0 && r.dominio<16) e->dom[(int)r.dominio]++; agregar_op(e,r,w,0); }
+            continue;
+        }
+        if(c=='\n'){ rasgos_poeticos r; memset(&r,0,sizeof(r)); agregar_op(e,r,NULL,3); }
+        else if(c=='.'||c==';'||c==':'){ rasgos_poeticos r; memset(&r,0,sizeof(r)); agregar_op(e,r,NULL,2); }
+        else if(c==','){ rasgos_poeticos r; memset(&r,0,sizeof(r)); agregar_op(e,r,NULL,1); }
+        p++;
+    }
+}
+
+static void elegir_topes(E *e){ int i; e->top1=DOMINIO_TIEMPO; e->top2=DOMINIO_FORMA; for(i=1;i<16;i++){ if(e->dom[i]>e->dom[e->top1]){ e->top2=e->top1; e->top1=i; } else if(i!=e->top1 && e->dom[i]>e->dom[e->top2]) e->top2=i; } if(e->dom[e->top1]==0){ e->top1=DOMINIO_AIRE; e->top2=DOMINIO_LUZ; } }
+
+static int generar(E *e,const char *texto,const char *salida,int tick,int an,int al){
+    int i; uint32_t corrida;
+    memset(e,0,sizeof(*e));
+    if(an<128) an=128;
+    if(an>1600) an=1600;
+    if(al<96) al=96;
+    if(al>1200) al=1200;
+    e->an=an; e->al=al; e->tick=tick; e->cx=an/2.0f; e->cy=al/2.0f; e->z=1.0f;
+    e->opcap=2048; e->pcap=6000;
+    e->ops=(Op*)calloc((size_t)e->opcap,sizeof(Op));
+    e->p=(P*)calloc((size_t)e->pcap,sizeof(P));
+    e->px=(unsigned char*)calloc((size_t)an*(size_t)al*3,1);
+    if(!e->ops||!e->p||!e->px){ free(e->ops); free(e->p); free(e->px); return -1; }
+    parsear(e,texto);
+    e->base=2166136261u;
+    for(i=0;i<e->opn;i++){ e->base^=(uint32_t)(unsigned char)e->ops[i].w[0]*((uint32_t)i+1); e->base*=16777619u; }
+    corrida = tick>0 ? ((uint32_t)tick*1013u ^ (e->base*2654435761u)) : semilla_corrida();
+    e->s = e->base ^ (corrida & 0xffu);
+    e->l += ((float)(corrida & 0x1f) - 16.0f) * 0.002f;
+    e->o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.002f;
+    e->ox = sinf((float)tick*0.03f)*6.0f;
+    e->oy = cosf((float)tick*0.02f)*4.0f;
+    elegir_topes(e);
+    fondo(e);
+    for(i=0;i<e->opn;i++){
+        if(e->ops[i].pausa){ int pasos=e->ops[i].pausa==3?8:(e->ops[i].pausa==2?5:2); for(int k=0;k<pasos;k++){ paso(e); dib(e); } continue; }
+        aplicar_estilo(e,e->ops[i].w);
+        mutar_estado(e,e->ops[i].r,e->ops[i].w);
+        escena(e,e->ops[i].r,e->ops[i].w,i);
+        for(int k=0;k<3+(i%2);k++){ paso(e); dib(e); }
+    }
+    e->ox = sinf((float)tick*0.03f)*6.0f*e->es.energia;
+    e->oy = cosf((float)tick*0.02f)*4.0f*e->es.energia;
+    for(i=0;i<20+(tick%12);i++){ paso(e); dib(e); }
+    post(e);
+    { int rc=guardar(e,salida); int n=e->opn; free(e->ops); free(e->p); free(e->px); return rc==0?n:-1; }
+}
+
+int obra_generar_desde_texto_tick_tamano(const char *texto,const char *salida,int tick,int an,int al){ E e; if(!texto||!salida) return -1; return generar(&e,texto,salida,tick,an,al); }
+int obra_generar_desde_texto_tick(const char *texto,const char *salida,int tick){ return obra_generar_desde_texto_tick_tamano(texto,salida,tick,768,512); }
+int obra_generar_desde_texto(const char *texto,const char *salida){ return obra_generar_desde_texto_tick(texto,salida,0); }
