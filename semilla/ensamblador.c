@@ -201,15 +201,69 @@ static u32 trim_fin(const u8 *s, u32 ini, u32 fin) {
     return fin;
 }
 
+static int palabra_numero(const u8 *s, u32 n, u64 *v) {
+    struct { const char *t; u64 v; } tab[] = {
+        {"nada",0},{"cero",0},{"un",1},{"uno",1},{"una",1},{"dos",2},{"tres",3},{"cuatro",4},{"cinco",5},{"seis",6},{"siete",7},{"ocho",8},{"nueve",9},
+        {"diez",10},{"once",11},{"doce",12},{"trece",13},{"catorce",14},{"quince",15},{"dieciseis",16},{"dieciséis",16},
+        {"diecisiete",17},{"dieciocho",18},{"diecinueve",19},{"veinte",20},{"veintiuno",21},{"veintiún",21},{"veintiun",21},
+        {"veintidos",22},{"veintidós",22},{"veintitres",23},{"veintitrés",23},{"veinticuatro",24},{"veinticinco",25},
+        {"veintiseis",26},{"veintiséis",26},{"veintisiete",27},{"veintiocho",28},{"veintinueve",29},
+        {"treinta",30},{"cuarenta",40},{"cincuenta",50},{"sesenta",60},{"setenta",70},{"ochenta",80},{"noventa",90},
+        {"cien",100},{"ciento",100},{"doscientos",200},{"doscientas",200},{"trescientos",300},{"trescientas",300},
+        {"cuatrocientos",400},{"cuatrocientas",400},{"quinientos",500},{"quinientas",500},{"seiscientos",600},{"seiscientas",600},
+        {"setecientos",700},{"setecientas",700},{"ochocientos",800},{"ochocientas",800},{"novecientos",900},{"novecientas",900},
+        {"mil",1000}
+    };
+    u32 i;
+    for (i = 0; i < sizeof(tab)/sizeof(tab[0]); i++) {
+        u32 m = largo_texto((const u8 *)tab[i].t);
+        if (n == m && igual(s, (const u8 *)tab[i].t, n)) { *v = tab[i].v; return 1; }
+    }
+    return 0;
+}
+
 static int entero(const u8 *s, u32 ini, u32 fin, u64 *v) {
     u64 r = 0;
     u32 i;
+    u64 total = 0;
+    u64 actual = 0;
+    int vio = 0;
+    int hay_digitos = 1;
     if (ini >= fin) return 0;
     for (i = ini; i < fin; i++) {
-        if (s[i] < '0' || s[i] > '9') return 0;
+        if (s[i] < '0' || s[i] > '9') { hay_digitos = 0; break; }
         r = r * 10 + (u64)(s[i] - '0');
     }
-    *v = r;
+    if (hay_digitos) { *v = r; return 1; }
+    i = ini;
+    while (i < fin) {
+        u32 j = i;
+        u64 p = 0;
+        while (j < fin && s[j] != ' ' && s[j] != '\t') j++;
+        if (j > i) {
+            if (!(j - i == 1 && s[i] == 'y')) {
+                if (!palabra_numero(s + i, j - i, &p)) return 0;
+                vio = 1;
+                if (p == 1000) {
+                    if (actual == 0) actual = 1;
+                    total += actual * 1000;
+                    actual = 0;
+                } else if (p == 100 && actual == 0) {
+                    actual = 100;
+                } else if (p >= 100 && actual == 0) {
+                    actual = p;
+                } else if (p >= 100 && actual < 100) {
+                    actual += p;
+                } else {
+                    actual += p;
+                }
+            }
+        }
+        i = j;
+        while (i < fin && (s[i] == ' ' || s[i] == '\t')) i++;
+    }
+    if (!vio) return 0;
+    *v = total + actual;
     return 1;
 }
 
