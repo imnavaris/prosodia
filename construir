@@ -2,14 +2,10 @@
 set -eu
 cd "$(dirname "$0")"
 [ "$(uname -sm)" = 'Linux x86_64' ] || { echo 'Se requiere Linux x86-64.' >&2; exit 1; }
-mkdir -p binarios runtime
+mkdir -p binarios
 as --64 semilla/arranque.asm -o binarios/arranque.o
 gcc -std=c11 -Os -Wall -Wextra -Werror -nostdlib -static -ffreestanding -fno-stack-protector -no-pie \
   -Wl,-z,noexecstack,--build-id=none binarios/arranque.o semilla/ensamblador.c -o binarios/prosodia_semilla
 gcc -std=c11 -O2 -Wall -Wextra -Werror compilador/corredor.c compilador/obra.c compilador/semantica_poetica.c -lm -o binarios/corredor_obra
 as --64 compilador/incrustar_corredor.asm -o binarios/incrustar_corredor.o
 gcc -std=c11 -O2 -Wall -Wextra -Werror compilador/compilador.c compilador/obra.c compilador/semantica_poetica.c binarios/incrustar_corredor.o -lm -o prosodia
-gcc -std=c11 -O2 -Wall -Wextra -Werror herramientas/verificar_lexico.c -o binarios/verificar_lexico
-gcc -std=c11 -Os -Wall -Wextra -Werror -c -ffreestanding -fno-stack-protector runtime/nucleo.c -o binarios/nucleo.o
-ld -r binarios/nucleo.o -o runtime/abl.bin
-cp binarios/prosodia_semilla binarios/etapa1
