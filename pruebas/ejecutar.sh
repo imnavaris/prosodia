@@ -26,7 +26,7 @@ rm -f /tmp/prosodia-esperado-$$
 
 [ "$(./prosodia version)" = 'Prosodia 0.1' ]
 
-./prosodia analizar ejemplos/poema.prs | grep -q 'PROGRAMA'
+./prosodia analizar ejemplos/poema.prs | grep -q 'POEMA'
 
 ./pruebas/aplicaciones/obra.sh
 ./pruebas/aplicaciones/compilar_obra.sh

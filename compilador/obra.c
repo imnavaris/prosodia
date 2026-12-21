@@ -4,236 +4,66 @@
 #include <stdint.h>
 #include <math.h>
 
-typedef struct {
-    char texto[128];
-    int dominio;
-    int plural;
-    int verbo;
-    int adjetivo;
-    int fuerza;
-} Rasgo;
+typedef enum { DOMINIO_NINGUNO=0,DOMINIO_AGUA,DOMINIO_FUEGO,DOMINIO_AIRE,DOMINIO_TIERRA,DOMINIO_LUZ,DOMINIO_SOMBRA,DOMINIO_CUERPO,DOMINIO_EMOCION,DOMINIO_MOVIMIENTO,DOMINIO_TIEMPO,DOMINIO_SONIDO,DOMINIO_FORMA,DOMINIO_VIDA,DOMINIO_MUERTE } dominio_poetico;
+typedef enum { CLASE_NINGUNA=0,CLASE_SUSTANTIVO,CLASE_VERBO,CLASE_ADJETIVO,CLASE_ADVERBIO,CLASE_OTRO } clase_palabra;
+typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabra;
+typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; } rasgos_poeticos;
+rasgos_poeticos clasificar_palabra(const char *palabra);
 
-enum {
-    DOMINIO_NADA = 0,
-    DOMINIO_AGUA,
-    DOMINIO_FUEGO,
-    DOMINIO_AIRE,
-    DOMINIO_TIERRA,
-    DOMINIO_LUZ,
-    DOMINIO_SOMBRA,
-    DOMINIO_CUERPO,
-    DOMINIO_EMOCION,
-    DOMINIO_MOVIMIENTO,
-    DOMINIO_TIEMPO,
-    DOMINIO_SONIDO,
-    DOMINIO_FORMA,
-    DOMINIO_VIDA,
-    DOMINIO_MUERTE
-};
+typedef struct { float x,y,vx,vy,r,vida; unsigned char cr,cg,cb; dominio_poetico d; } P;
+typedef struct { P p[4096]; int n; float g,v,l,o; uint32_t s; unsigned char px[256][256][3]; } E;
 
-static unsigned char lienzo[256][256][3];
+static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; return e->s=x; }
+static float rf(E *e,float a,float b){ return a+((float)(R(e)%10000)/10000.0f)*(b-a); }
+static void pon(E *e,int x,int y,int r,int g,int b,int a){ unsigned char *q; if((unsigned)x>255||(unsigned)y>255) return; q=e->px[y][x]; q[0]=(unsigned char)((q[0]*(100-a)+r*a)/100); q[1]=(unsigned char)((q[1]*(100-a)+g*a)/100); q[2]=(unsigned char)((q[2]*(100-a)+b*a)/100); }
+static void cir(E *e,int cx,int cy,int ra,int r,int g,int b,int a){ int y,x; for(y=cy-ra;y<=cy+ra;y++) for(x=cx-ra;x<=cx+ra;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=ra*ra) pon(e,x,y,r,g,b,a); }
 
-static int tiene(const char *s, const char *aguja) {
-    return strstr(s, aguja) != NULL;
-}
-
-static int termina_con(const char *s, const char *suf) {
-    size_t ls = strlen(s), lf = strlen(suf);
-    if (lf > ls) return 0;
-    return strcmp(s + ls - lf, suf) == 0;
-}
-
-static void limpiar(void) {
-    int y, x;
-    for (y = 0; y < 256; y++) {
-        for (x = 0; x < 256; x++) {
-            lienzo[y][x][0] = 10;
-            lienzo[y][x][1] = 12;
-            lienzo[y][x][2] = 20;
-        }
+static void pal(E *e,const char *w,int idx){
+    rasgos_poeticos r=clasificar_palabra(w); int i,c=1+(r.numero==NUMERO_PLURAL?6+r.intensidad*2:0)+(r.clase==CLASE_VERBO?4:0); uint32_t h=2166136261u; const char *q=w;
+    while(*q){ h^=(unsigned char)*q++; h*=16777619u; }
+    for(i=0;i<c;i++){
+        P p; memset(&p,0,sizeof(p)); p.x=rf(e,10,245); p.y=rf(e,10,245); p.vx=rf(e,-1,1); p.vy=rf(e,-1,1); p.r=2.0f+r.intensidad+rf(e,0,3); p.vida=40.0f+(float)(h%120); p.d=r.dominio;
+        if(r.dominio==DOMINIO_AGUA){ p.cr=50;p.cg=120;p.cb=220;p.y=rf(e,120,245);p.vx=rf(e,-1.5f,1.5f);p.vy=rf(e,-.2f,.2f); }
+        else if(r.dominio==DOMINIO_FUEGO){ p.cr=240;p.cg=110;p.cb=30;p.y=rf(e,140,245);p.vy=rf(e,-2.5f,-.5f); }
+        else if(r.dominio==DOMINIO_AIRE){ p.cr=180;p.cg=220;p.cb=255;p.vx+=2;p.vy=rf(e,-.3f,.3f); }
+        else if(r.dominio==DOMINIO_TIERRA){ p.cr=90;p.cg=150;p.cb=70;p.y=rf(e,150,245);p.vy=rf(e,-.1f,.1f); }
+        else if(r.dominio==DOMINIO_LUZ){ p.cr=255;p.cg=240;p.cb=160;p.r+=4;e->l+=.05f; }
+        else if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE){ p.cr=30;p.cg=20;p.cb=40;e->o+=.05f; }
+        else if(r.dominio==DOMINIO_CUERPO){ p.cr=210;p.cg=170;p.cb=140;p.x=rf(e,90,166);p.y=rf(e,60,220); }
+        else if(r.dominio==DOMINIO_EMOCION){ p.cr=220;p.cg=80;p.cb=130;p.vx=rf(e,-.5f,.5f);p.vy=rf(e,-.5f,.5f); }
+        else if(r.dominio==DOMINIO_MOVIMIENTO){ p.cr=255;p.cg=210;p.cb=80;p.vx=rf(e,-4,4);p.vy=rf(e,-2,2); }
+        else if(r.dominio==DOMINIO_TIEMPO){ p.cr=200;p.cg=200;p.cb=220;p.r=1;p.vx=.2f;p.vy=0; }
+        else if(r.dominio==DOMINIO_SONIDO){ p.cr=150;p.cg=210;p.cb=255;p.r=8.0f+i;p.vx=0;p.vy=0; }
+        else if(r.dominio==DOMINIO_FORMA){ p.cr=230;p.cg=230;p.cb=230;p.vx=0;p.vy=0; }
+        else if(r.dominio==DOMINIO_VIDA){ p.cr=90;p.cg=210;p.cb=100;p.y=rf(e,100,240);p.vy=rf(e,-1.2f,-.1f); }
+        else { p.cr=(unsigned char)(120+(h%100)); p.cg=(unsigned char)(120+((h/7)%100)); p.cb=(unsigned char)(140+((h/13)%100)); }
+        if(r.clase==CLASE_VERBO){ p.vx*=2.5f; p.vy*=2.5f; p.vida+=20; }
+        if(r.clase==CLASE_ADJETIVO){ p.r+=2; }
+        if(e->n<4096) e->p[e->n++]=p;
     }
+    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MOVIMIENTO) e->v+=.2f;
+    if(r.clase==CLASE_VERBO && r.dominio==DOMINIO_MUERTE) e->g+=.05f;
+    (void)idx;
 }
 
-static void poner(int x, int y, int r, int g, int b, int a) {
-    if (x < 0 || x >= 256 || y < 0 || y >= 256) return;
-    lienzo[y][x][0] = (unsigned char)((lienzo[y][x][0] * (100 - a) + r * a) / 100);
-    lienzo[y][x][1] = (unsigned char)((lienzo[y][x][1] * (100 - a) + g * a) / 100);
-    lienzo[y][x][2] = (unsigned char)((lienzo[y][x][2] * (100 - a) + b * a) / 100);
-}
+static void paso(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; if(p->vida<=0) continue; p->vy+=e->g; p->vx+=e->v*.01f; if(p->d==DOMINIO_FUEGO) p->vy-=.12f; if(p->d==DOMINIO_AGUA){ if(p->y>200) p->vy-=.05f; p->vx*=.99f; } if(p->d==DOMINIO_AIRE) p->vx+=.05f; p->x+=p->vx; p->y+=p->vy; if(p->x<0)p->x+=256; if(p->x>255)p->x-=256; if(p->y<0)p->y+=256; if(p->y>255)p->y-=256; p->vida-=1; } }
 
-static void circulo(int cx, int cy, int radio, int r, int g, int b, int a) {
-    int y, x;
-    for (y = cy - radio; y <= cy + radio; y++) {
-        for (x = cx - radio; x <= cx + radio; x++) {
-            int dx = x - cx;
-            int dy = y - cy;
-            if (dx * dx + dy * dy <= radio * radio) poner(x, y, r, g, b, a);
-        }
+static void dib(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; int a,ra,j; if(p->vida<=0) continue; a=(int)(10+p->vida*.15f); if(a>35)a=35; ra=(int)p->r; if(ra<1)ra=1; if(p->d==DOMINIO_SONIDO){ for(j=0;j<24;j++){ float ang=j*.2618f; pon(e,(int)(p->x+cosf(ang)*(p->r+(40-p->vida)*.3f)),(int)(p->y+sinf(ang)*(p->r+(40-p->vida)*.3f)),p->cr,p->cg,p->cb,a); } } else if(p->d==DOMINIO_FORMA){ for(j=-ra;j<=ra;j++){ pon(e,(int)p->x+j,(int)p->y-ra,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+j,(int)p->y+ra,p->cr,p->cg,p->cb,a); pon(e,(int)p->x-ra,(int)p->y+j,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+ra,(int)p->y+j,p->cr,p->cg,p->cb,a); } } else cir(e,(int)p->x,(int)p->y,ra,p->cr,p->cg,p->cb,a); } }
+
+static void ambiente(E *e){ int y,x; for(y=0;y<256;y++) for(x=0;x<256;x++){ int r=e->px[y][x][0]+(int)(e->l*20)-(int)(e->o*18), g=e->px[y][x][1]+(int)(e->l*18)-(int)(e->o*18), b=e->px[y][x][2]+(int)(e->l*10)-(int)(e->o*15); e->px[y][x][0]=(unsigned char)(r<0?0:r>255?255:r); e->px[y][x][1]=(unsigned char)(g<0?0:g>255?255:g); e->px[y][x][2]=(unsigned char)(b<0?0:b>255?255:b); } }
+
+static void copiar_palabra(const char *s,size_t n,char *out){ size_t i,j=0; for(i=0;i<n&&j+1<128;i++){ unsigned char c=(unsigned char)s[i]; if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){ if(c>='A'&&c<='Z') c=(unsigned char)(c-'A'+'a'); out[j++]=(char)c; } } out[j]=0; }
+
+static void guardar(E *e,const char *ruta){ FILE *f=fopen(ruta,"wb"); int y,x; if(!f) return; fprintf(f,"P6\n256 256\n255\n"); for(y=0;y<256;y++) for(x=0;x<256;x++){ fputc(e->px[y][x][0],f); fputc(e->px[y][x][1],f); fputc(e->px[y][x][2],f); } fclose(f); }
+
+int obra_generar_desde_texto(const char *texto,const char *salida){
+    E e; const char *p=texto; int total=0,t; memset(&e,0,sizeof(e)); e.s=2166136261u;
+    for(int y=0;y<256;y++) for(int x=0;x<256;x++){ e.px[y][x][0]=8; e.px[y][x][1]=10; e.px[y][x][2]=18; }
+    while(*p){
+        while(*p && !(((*p)>='A'&&(*p)<='Z')||((*p)>='a'&&(*p)<='z')||((unsigned char)*p)>=128)) p++;
+        if(!*p) break;
+        { const char *ini=p; char w[128]; rasgos_poeticos r; while(*p && (((*p)>='A'&&(*p)<='Z')||((*p)>='a'&&(*p)<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ e.s^=(uint32_t)(unsigned char)w[0]; e.s*=16777619u; r=clasificar_palabra(w); pal(&e,w,total); total++; (void)r; } }
     }
-}
-
-static void linea(int x0, int y0, int x1, int y1, int r, int g, int b, int a) {
-    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-    int err = dx + dy;
-    for (;;) {
-        poner(x0, y0, r, g, b, a);
-        if (x0 == x1 && y0 == y1) break;
-        {
-            int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
-        }
-    }
-}
-
-static uint32_t hash_texto(const char *s) {
-    uint32_t h = 2166136261u;
-    while (*s) {
-        unsigned char c = (unsigned char)*s++;
-        if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
-        h ^= c;
-        h *= 16777619u;
-    }
-    return h;
-}
-
-static void copiar_palabra(const char *s, size_t n, char *salida) {
-    size_t i, j = 0;
-    for (i = 0; i < n && j + 1 < 128; i++) {
-        unsigned char c = (unsigned char)s[i];
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 128) {
-            if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
-            salida[j++] = (char)c;
-        }
-    }
-    salida[j] = 0;
-}
-
-static int clasificar_dominio(const char *p) {
-    if (tiene(p, "mar") || tiene(p, "agua") || tiene(p, "rio") || tiene(p, "río") || tiene(p, "ola") || tiene(p, "lluv") || tiene(p, "oce") || tiene(p, "lag") || tiene(p, "naveg") || tiene(p, "barc") || tiene(p, "pez") || tiene(p, "orilla") || tiene(p, "espuma")) return DOMINIO_AGUA;
-    if (tiene(p, "fuego") || tiene(p, "llama") || tiene(p, "ard") || tiene(p, "bras") || tiene(p, "incend") || tiene(p, "ceniza") || tiene(p, "humo")) return DOMINIO_FUEGO;
-    if (tiene(p, "aire") || tiene(p, "viento") || tiene(p, "sop") || tiene(p, "cielo") || tiene(p, "nube") || tiene(p, "vuela") || tiene(p, "alas") || tiene(p, "pajaro") || tiene(p, "pájaro")) return DOMINIO_AIRE;
-    if (tiene(p, "tierra") || tiene(p, "piedra") || tiene(p, "mont") || tiene(p, "barro") || tiene(p, "polv") || tiene(p, "raiz") || tiene(p, "raíz") || tiene(p, "arbol") || tiene(p, "árbol") || tiene(p, "bosque") || tiene(p, "flor") || tiene(p, "hoja")) return DOMINIO_TIERRA;
-    if (tiene(p, "luz") || tiene(p, "sol") || tiene(p, "brill") || tiene(p, "clar") || tiene(p, "dia") || tiene(p, "día") || tiene(p, "dorado") || tiene(p, "estrella") || tiene(p, "luna")) return DOMINIO_LUZ;
-    if (tiene(p, "sombra") || tiene(p, "noche") || tiene(p, "oscur") || tiene(p, "negro") || tiene(p, "tiniebla") || tiene(p, "luto")) return DOMINIO_SOMBRA;
-    if (tiene(p, "man") || tiene(p, "ojo") || tiene(p, "corazon") || tiene(p, "corazón") || tiene(p, "sangre") || tiene(p, "piel") || tiene(p, "boca") || tiene(p, "voz") || tiene(p, "cuerpo")) return DOMINIO_CUERPO;
-    if (tiene(p, "amor") || tiene(p, "miedo") || tiene(p, "dolor") || tiene(p, "alegr") || tiene(p, "triste") || tiene(p, "odio") || tiene(p, "pena") || tiene(p, "deseo") || tiene(p, "soledad") || tiene(p, "esper")) return DOMINIO_EMOCION;
-    if (tiene(p, "corre") || tiene(p, "cae") || tiene(p, "cayo") || tiene(p, "cayó") || tiene(p, "salta") || tiene(p, "huye") || tiene(p, "llega") || tiene(p, "camina") || tiene(p, "danza") || tiene(p, "gira") || tiene(p, "sube") || tiene(p, "baja")) return DOMINIO_MOVIMIENTO;
-    if (tiene(p, "tiempo") || tiene(p, "hora") || tiene(p, "ayer") || tiene(p, "mañana") || tiene(p, "siempre") || tiene(p, "nunca") || tiene(p, "tarde") || tiene(p, "pronto") || tiene(p, "siglo")) return DOMINIO_TIEMPO;
-    if (tiene(p, "son") || tiene(p, "canta") || tiene(p, "grita") || tiene(p, "ruido") || tiene(p, "silencio") || tiene(p, "musica") || tiene(p, "música") || tiene(p, "tambor")) return DOMINIO_SONIDO;
-    if (tiene(p, "circul") || tiene(p, "esfera") || tiene(p, "cuadro") || tiene(p, "forma") || tiene(p, "linea") || tiene(p, "línea") || tiene(p, "punto")) return DOMINIO_FORMA;
-    if (tiene(p, "vida") || tiene(p, "nace") || tiene(p, "vive") || tiene(p, "crece") || tiene(p, "niñ") || tiene(p, "semilla")) return DOMINIO_VIDA;
-    if (tiene(p, "muerte") || tiene(p, "muere") || tiene(p, "murio") || tiene(p, "murió") || tiene(p, "tumba") || tiene(p, "fin")) return DOMINIO_MUERTE;
-    return DOMINIO_NADA;
-}
-
-static Rasgo rasgo_de(const char *palabra) {
-    Rasgo r;
-    size_t n;
-    size_t m;
-    memset(&r, 0, sizeof(r));
-    m = strlen(palabra);
-    if (m >= sizeof(r.texto)) m = sizeof(r.texto) - 1;
-    memcpy(r.texto, palabra, m);
-    r.texto[m] = 0;
-    n = strlen(r.texto);
-    r.dominio = clasificar_dominio(r.texto);
-    r.plural = (n > 1 && (r.texto[n - 1] == 's'));
-    r.verbo = termina_con(r.texto, "ar") || termina_con(r.texto, "er") || termina_con(r.texto, "ir") || termina_con(r.texto, "ó") || termina_con(r.texto, "o") || termina_con(r.texto, "an") || termina_con(r.texto, "en") || termina_con(r.texto, "ando") || termina_con(r.texto, "iendo");
-    r.adjetivo = termina_con(r.texto, "oso") || termina_con(r.texto, "osa") || termina_con(r.texto, "ado") || termina_con(r.texto, "ada") || termina_con(r.texto, "ble") || termina_con(r.texto, "nte");
-    r.fuerza = (int)((n > 12 ? 12 : n) + (r.plural ? 2 : 0) + (r.verbo ? 3 : 0));
-    return r;
-}
-
-static void pintar_rasgo(Rasgo r, int indice, int total) {
-    uint32_t h = hash_texto(r.texto);
-    int cx = (int)(h % 256);
-    int cy = (int)((h / 256) % 256);
-    int radio = 10 + r.fuerza * 3;
-    int i;
-    if (r.plural) radio += 10;
-    if (r.dominio == DOMINIO_AGUA) {
-        for (i = 0; i < 256; i++) {
-            int y = 140 + (int)(sin((i + cx) * 0.08) * (8 + r.fuerza));
-            poner(i, y, 40, 120, 220, 70);
-            poner(i, y + 1, 40, 120, 220, 40);
-        }
-        circulo(cx, cy, radio, 30, 90, 200, 30);
-    } else if (r.dominio == DOMINIO_FUEGO) {
-        for (i = 0; i < radio; i++) circulo(cx + (int)(sin(i * 0.4) * i / 3), 220 - i * 3, radio - i / 2, 240, 90 + i, 20, 25);
-    } else if (r.dominio == DOMINIO_AIRE) {
-        for (i = 0; i < 8; i++) linea(0, cy + i * 10 - 40, 255, cy + i * 12 - 50 + (int)(h % 20), 180, 220, 255, 20);
-    } else if (r.dominio == DOMINIO_TIERRA) {
-        circulo(cx, 210, radio + 20, 70, 120, 50, 35);
-        for (i = 0; i < radio; i++) linea(cx, 210, cx - radio + i * 2, 210 - radio - (int)(h % 30), 60, 160, 60, 30);
-    } else if (r.dominio == DOMINIO_LUZ) {
-        circulo(cx, cy, radio + 15, 255, 240, 150, 20);
-        circulo(cx, cy, radio, 255, 230, 120, 45);
-        circulo(cx, cy, radio / 2, 255, 255, 220, 70);
-    } else if (r.dominio == DOMINIO_SOMBRA || r.dominio == DOMINIO_MUERTE) {
-        for (i = 0; i < 256; i++) poner(i, 255 - i / 2, 0, 0, 0, 10);
-        circulo(cx, cy, radio + 10, 20, 10, 30, 40);
-    } else if (r.dominio == DOMINIO_EMOCION) {
-        circulo(cx, cy, radio, 220, 70, 120, 35);
-        circulo(255 - cx, 255 - cy, radio / 2, 180, 40, 90, 25);
-    } else if (r.dominio == DOMINIO_MOVIMIENTO) {
-        for (i = 0; i < 12; i++) linea(cx - 60 + i * 10, cy + i * 6, cx + 60 - i * 5, cy - i * 6, 255, 200, 60, 25);
-    } else if (r.dominio == DOMINIO_CUERPO) {
-        circulo(128, 110, 24 + r.fuerza, 210, 170, 140, 35);
-        linea(128, 134, 128, 210, 210, 170, 140, 35);
-    } else if (r.dominio == DOMINIO_SONIDO) {
-        for (i = 0; i < 10; i++) circulo(cx, cy, radio + i * 8, 160, 200, 255, 8);
-    } else if (r.dominio == DOMINIO_TIEMPO) {
-        circulo(128, 128, 50 + r.fuerza, 200, 200, 200, 15);
-        linea(128, 128, 128 + (indice * 7) % 40, 100, 240, 240, 240, 40);
-    } else if (r.dominio == DOMINIO_FORMA) {
-        for (i = -radio; i <= radio; i++) { poner(cx + i, cy - radio, 220, 220, 220, 35); poner(cx + i, cy + radio, 220, 220, 220, 35); poner(cx - radio, cy + i, 220, 220, 220, 35); poner(cx + radio, cy + i, 220, 220, 220, 35); }
-    } else if (r.dominio == DOMINIO_VIDA) {
-        circulo(cx, cy, radio, 80, 200, 90, 30);
-        for (i = 0; i < 6; i++) circulo(cx + (int)(cos(i * 1.047) * radio), cy + (int)(sin(i * 1.047) * radio), radio / 2, 120, 220, 100, 20);
-    } else {
-        circulo(cx, cy, radio / 2 + 6, 120 + (int)(h % 100), 120 + (int)((h / 7) % 100), 140 + (int)((h / 13) % 100), 20);
-    }
-    if (r.verbo) {
-        for (i = 0; i < 40; i++) poner((cx + i * 3) % 256, (cy + 120 + i) % 256, 255, 255, 255, 10);
-    }
-    (void)total;
-}
-
-static void escribir_ppm(const char *ruta) {
-    FILE *f = fopen(ruta, "wb");
-    int y, x;
-    if (!f) return;
-    fprintf(f, "P6\n256 256\n255\n");
-    for (y = 0; y < 256; y++) {
-        for (x = 0; x < 256; x++) {
-            fputc(lienzo[y][x][0], f);
-            fputc(lienzo[y][x][1], f);
-            fputc(lienzo[y][x][2], f);
-        }
-    }
-    fclose(f);
-}
-
-int obra_generar_desde_texto(const char *texto, const char *salida) {
-    const char *p = texto;
-    int total = 0;
-    int indice = 0;
-    Rasgo rasgos[1024];
-    limpiar();
-    while (*p) {
-        while (*p && !(((*p) >= 'A' && (*p) <= 'Z') || ((*p) >= 'a' && (*p) <= 'z') || ((unsigned char)*p) >= 128)) p++;
-        if (!*p) break;
-        {
-            const char *ini = p;
-            char palabra[128];
-            while (*p && (((*p) >= 'A' && (*p) <= 'Z') || ((*p) >= 'a' && (*p) <= 'z') || ((unsigned char)*p) >= 128)) p++;
-            copiar_palabra(ini, (size_t)(p - ini), palabra);
-            if (palabra[0] && total < 1024) rasgos[total++] = rasgo_de(palabra);
-        }
-    }
-    for (indice = 0; indice < total; indice++) pintar_rasgo(rasgos[indice], indice, total);
-    escribir_ppm(salida);
-    return total;
+    for(t=0;t<120;t++){ paso(&e); if((t&1)==0) dib(&e); }
+    ambiente(&e); guardar(&e,salida); return total;
 }
