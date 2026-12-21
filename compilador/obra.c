@@ -56,14 +56,25 @@ static void copiar_palabra(const char *s,size_t n,char *out){ size_t i,j=0; for(
 
 static void guardar(E *e,const char *ruta){ FILE *f=fopen(ruta,"wb"); int y,x; if(!f) return; fprintf(f,"P6\n256 256\n255\n"); for(y=0;y<256;y++) for(x=0;x<256;x++){ fputc(e->px[y][x][0],f); fputc(e->px[y][x][1],f); fputc(e->px[y][x][2],f); } fclose(f); }
 
+static void pausa(E*e,int n){ int i; for(i=0;i<n;i++){ paso(e); if((i&1)==0) dib(e); } }
+static void marco(E*e,const char*salida,int k,int total){ char ruta[512]; FILE*f; int y,x; const char *ext=strstr(salida,".ppm"); int base=ext?(int)(ext-salida):(int)strlen(salida); if(k<0||k>=total) return; snprintf(ruta,sizeof(ruta),"%.*s_%02d.ppm",base,salida,k); f=fopen(ruta,"wb"); if(!f) return; fprintf(f,"P6\n256 256\n255\n"); for(y=0;y<256;y++) for(x=0;x<256;x++){ fputc(e->px[y][x][0],f); fputc(e->px[y][x][1],f); fputc(e->px[y][x][2],f);} fclose(f); }
+
 int obra_generar_desde_texto(const char *texto,const char *salida){
-    E e; const char *p=texto; int total=0,t; memset(&e,0,sizeof(e)); e.s=2166136261u;
+    E e; const char *p=texto; int total=0,verso=0; memset(&e,0,sizeof(e)); e.s=2166136261u;
     for(int y=0;y<256;y++) for(int x=0;x<256;x++){ e.px[y][x][0]=8; e.px[y][x][1]=10; e.px[y][x][2]=18; }
     while(*p){
-        while(*p && !(((*p)>='A'&&(*p)<='Z')||((*p)>='a'&&(*p)<='z')||((unsigned char)*p)>=128)) p++;
-        if(!*p) break;
-        { const char *ini=p; char w[128]; rasgos_poeticos r; while(*p && (((*p)>='A'&&(*p)<='Z')||((*p)>='a'&&(*p)<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w); if(w[0]){ e.s^=(uint32_t)(unsigned char)w[0]; e.s*=16777619u; r=clasificar_palabra(w); pal(&e,w,total); total++; (void)r; } }
+        unsigned char c=(unsigned char)*p;
+        if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||c>=128){
+            const char *ini=p; char w[128]; while(*p && (((unsigned char)*p>='A'&&(unsigned char)*p<='Z')||((unsigned char)*p>='a'&&(unsigned char)*p<='z')||((unsigned char)*p)>=128)) p++; copiar_palabra(ini,(size_t)(p-ini),w);
+            if(w[0]){ e.s^=(uint32_t)(unsigned char)w[0]*((uint32_t)verso+1); e.s*=16777619u; pal(&e,w,total); total++; pausa(&e,2+(total%3)); }
+            continue;
+        }
+        if(c=='\n'){ verso++; pausa(&e,8); if((verso%2)==0) marco(&e,salida,verso/2,99); }
+        else if(c=='.' || c==';' || c==':'){ pausa(&e,10); e.v*=0.8f; }
+        else if(c==','){ pausa(&e,4); }
+        else if(c=='!' ){ pausa(&e,6); e.v+=0.3f; e.l+=0.05f; }
+        else if(c=='?' ){ pausa(&e,6); e.v*=-0.5f; }
+        p++;
     }
-    for(t=0;t<120;t++){ paso(&e); if((t&1)==0) dib(&e); }
-    ambiente(&e); guardar(&e,salida); return total;
+    pausa(&e,24); ambiente(&e); guardar(&e,salida); return total;
 }
