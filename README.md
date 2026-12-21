@@ -8,8 +8,9 @@ El repositorio también conserva un pequeño compilador autohospedado de 63 vers
 
 - Leer un poema libre en español y analizar qué entidades, acciones y relaciones detecta. Las líneas muy largas se dividen en versos por puntuación.
 - Ejecutarlo para obtener cuadros de imagen y un archivo de audio.
+- Editarlo en vivo con `prosodia vivo`: la ventana, el audio y el análisis cambian al guardar o al escribir versos en la terminal.
 - Verificar que dos ejecuciones producen exactamente el mismo resultado.
-- Compilar el poema a un ejecutable autónomo que lleva su plan incorporado.
+- Compilar el poema a un ejecutable autónomo que lleva su plan incorporado, y lanzarlo al terminar con `--ver` o `--juego`.
 - Abrir una ventana con la animación, reproducir el sonido o jugar una escena interactiva.
 - Leer un archivo C y devolver un poema literario en español inspirado en sus rasgos, sin mostrar identificadores ni signos de programación.
 - Consultar y regenerar el léxico masivo usado para reconocer palabras españolas.
@@ -62,6 +63,45 @@ Un poema se puede convertir en un programa independiente:
 ./torre_auto --offline salida_auto
 ./torre_auto --ventana
 ./torre_auto --juego
+```
+
+Para compilar y ver el resultado en el mismo paso:
+
+```sh
+./prosodia compilar ejemplos/torre.prs --salida ./torre_auto --ver
+./prosodia compilar ejemplos/torre.prs --salida ./torre_auto --juego
+```
+
+Con `--ver`, después de compilar se ejecuta el binario. Si hay entorno gráfico abre la ventana y reproduce el audio; si no, escribe la escena offline en `salida/`. Con `--juego` abre directamente el modo interactivo.
+
+## Live coding con `prosodia vivo`
+
+```sh
+./prosodia vivo ejemplos/torre.prs
+```
+
+`prosodia vivo` abre una ventana SDL2 con la animación y el audio en bucle. Cada vez que guardás cambios en el archivo `.prs`, vuelve a analizar el poema y actualiza la imagen y el sonido sin reiniciar el programa. Si no hay entorno gráfico, trabaja en modo consola: imprime el análisis, la huella del plan y escribe los cuadros y el audio en `salida/vivo/` (o en la carpeta indicada con `--salida`).
+
+También se puede escribir el poema directamente en la terminal:
+
+```sh
+./prosodia vivo
+```
+
+Cada línea que escribís y enviás con Enter se agrega al poema y actualiza la escena. Comandos disponibles:
+
+| Comando | Efecto |
+| --- | --- |
+| `.limpiar` | Vacía el poema actual. |
+| `.atras` | Quita el último verso. |
+| `.guardar ruta.prs` | Guarda el poema actual. |
+| `.recargar` | Fuerza la recarga del archivo en modo archivo. |
+| `.salir` o `:q` | Cierra el intérprete vivo. |
+
+Para probar el análisis sin abrir ventana ni entrar en bucle:
+
+```sh
+./prosodia vivo --prueba ejemplos/torre.prs
 ```
 
 El archivo `torre_auto` contiene el plan del poema y el reproductor. Se puede copiar fuera del repositorio y ejecutar sin depender de la carpeta original.
@@ -126,6 +166,7 @@ El archivo usa `mmap` y una tabla hash incorporada, de modo que el programa no r
 | `consola/mundo.c` | Análisis del poema: versos, entidades, acciones, modificadores y causalidad. |
 | `consola/escena.c` | Simulación determinista, dibujo de cuadros, síntesis de audio y escritura de archivos. |
 | `consola/reproductor.c` | Runtime autónomo con salida offline, ventana SDL2, audio y juego. |
+| `consola/vivo.c` | Intérprete live coding: recarga archivo o lee versos por terminal y actualiza escena/audio. |
 | `consola/lengua.c` | Carga del léxico binario, lematización y conteo de sílabas. |
 | `consola/importar.c` | Conversión de un archivo C a un poema literario. |
 | `consola/funciones.c` | Utilidades de archivos, procesos, normalización, SHA-256 y compilación auxiliar. |

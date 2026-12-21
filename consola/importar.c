@@ -124,7 +124,6 @@ static int es_tipo_c(const char *s) {
 }
 
 typedef struct {
-    int funciones;
     int recursivas;
     int bucles;
     int ramas;
@@ -174,7 +173,6 @@ static Rasgos leer_rasgos(const Cinta *c) {
                     if (c->f[k].tipo == CT_ID && (es_tipo_c(c->f[k].texto) || c->f[k].texto[0] == '_')) tiene_tipo = 1;
                 }
                 if (es_funcion && tiene_tipo) {
-                    r.funciones++;
                     size_t cuerpo = j + 1;
                     int prof2 = 1;
                     while (cuerpo < c->n && prof2 > 0) {

@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -696,7 +697,12 @@ int verificar(const unsigned char *datos, size_t largo, const Vocabulario *v, Bu
 
 int ejecutar_proceso(const char *programa, const unsigned char *entrada, size_t largo_entrada,
                      Buffer *salida, Buffer *error, int *estado_salida) {
-    char plantilla[] = "/tmp/prosodia-entrada-XXXXXX";
+    const char *tmpdir = getenv("TMPDIR");
+    if (!tmpdir || !tmpdir[0] || strlen(tmpdir) + 32 >= PATH_MAX) tmpdir = "/tmp";
+    char plantilla[PATH_MAX];
+    size_t lt = strlen(tmpdir);
+    memcpy(plantilla, tmpdir, lt);
+    snprintf(plantilla + lt, sizeof plantilla - lt, "/.prosodia-entrada-XXXXXX");
     int fd = mkstemp(plantilla);
     if (fd < 0) return -1;
     unlink(plantilla);
@@ -759,6 +765,12 @@ int ejecutar_proceso(const char *programa, const unsigned char *entrada, size_t 
         int listos = poll(vigilados, 2, -1);
         if (listos < 0) {
             if (errno == EINTR) continue;
+            for (int k = 0; k < 2; k++) {
+                if (vigilados[k].fd >= 0) close(vigilados[k].fd);
+                vigilados[k].fd = -1;
+            }
+            abiertos = 0;
+            fallo_memoria = 1;
             break;
         }
         for (int k = 0; k < 2; k++) {

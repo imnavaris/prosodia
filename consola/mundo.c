@@ -135,10 +135,10 @@ static int es_vacia(const char *p) {
         "todos", "todas", "otro", "otra", "otros", "otras", "cada", "algo", "alguien",
         "nada", "nadie", "mismo", "misma", "tambien", "solo", "ya", "aun", "asi",
         "entonces", "luego", "despues", "antes", "ahora", "aqui", "ahi", "alli",
-        "ello", "ellos", "ellas", "nosotros", "vosotros", "yo", "ella", "ellos",
+        "ello", "ellos", "ellas", "nosotros", "vosotros", "yo", "ella",
         "le", "les", "me", "te", "nos", "os", "mucho", "mucha", "muchos", "muchas",
-        "poco", "poca", "tanto", "tanta", "tan", "cuan", "sea", "sino", "aunque",
-        "porque", "pues", "mientras", "sino", "jamás", "jamas", "nunca", "no", "si", "sí",
+        "poco", "poca", "tanto", "tanta", "cuan", "sea", "sino", "aunque",
+        "porque", "pues", "mientras", "jamás", "jamas", "nunca", "no", "si",
         "aquello", "eso", "esto", "aquellos", "aquellas", "cualquiera", "quienquiera",
         "consigo", "usted", "ustedes", "vos", "nosotras", "vosotras", "ambos", "ambas",
         "demas", "quizas", "quiza", "acaso", "apenas", "casi", "salvo", "excepto",
@@ -452,11 +452,11 @@ static int forma_de(const char *p, int *dominio, double *r, double *g, double *b
     return -1;
 }
 
-static void agregar_palabra(Texto *t, const char *texto, const char *pleg, int clausula) {
+static int agregar_palabra(Texto *t, const char *texto, const char *pleg, int clausula) {
     if (t->cantidad == t->capacidad) {
         int nueva = t->capacidad ? t->capacidad * 2 : 128;
         Palabra *datos = realloc(t->datos, (size_t)nueva * sizeof(Palabra));
-        if (!datos) return;
+        if (!datos) return -1;
         t->datos = datos;
         t->capacidad = nueva;
     }
@@ -466,18 +466,19 @@ static void agregar_palabra(Texto *t, const char *texto, const char *pleg, int c
     snprintf(p->pleg, sizeof p->pleg, "%s", pleg);
     p->clausula = clausula;
     p->accion = ACC_NINGUNA;
+    return 0;
 }
 
-static void cerrar_palabra(Texto *t, Buffer *actual, int clausula) {
-    if (actual->largo == 0) return;
+static int cerrar_palabra(Texto *t, Buffer *actual, int clausula) {
+    if (actual->largo == 0) return 0;
     char texto[80], pleg[80];
     construir_palabra(actual->datos, actual->largo, texto, sizeof texto, pleg, sizeof pleg);
     buffer_liberar(actual);
-    if (!texto[0]) return;
-    agregar_palabra(t, texto, pleg, clausula);
+    if (!texto[0]) return 0;
+    return agregar_palabra(t, texto, pleg, clausula);
 }
 
-static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
+static int separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
     memset(t, 0, sizeof *t);
     size_t i = 0;
     Buffer actual = {0};
@@ -487,6 +488,7 @@ static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
     int en_estrofa = 0;
     int oracion = 1;
     int palabras_verso = 0;
+    int fallo = 0;
     while (i < largo) {
         uint32_t cp;
         size_t antes = i;
@@ -501,7 +503,7 @@ static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
             continue;
         }
         int hubo_palabra = actual.largo > 0;
-        cerrar_palabra(t, &actual, clausula);
+        if (cerrar_palabra(t, &actual, clausula)) fallo = 1;
         if (hubo_palabra) palabras_verso++;
         if (cp == '\n') {
             if (verso_con_texto) t->versos++;
@@ -535,10 +537,16 @@ static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
             clausula++;
         }
     }
-    cerrar_palabra(t, &actual, clausula);
+    if (cerrar_palabra(t, &actual, clausula)) fallo = 1;
     if (verso_con_texto) t->versos++;
     if (linea_con_texto && !en_estrofa) t->estrofas++;
     t->clausulas = clausula + 1;
+    if (fallo) {
+        free(t->datos);
+        memset(t, 0, sizeof *t);
+        return -1;
+    }
+    return 0;
 }
 
 static int es_determinante(const char *p) {
@@ -802,7 +810,13 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
         ntexto = normalizado.largo;
     }
     Texto t;
-    separar_texto(texto, ntexto, &t);
+    if (separar_texto(texto, ntexto, &t)) {
+        buffer_liberar(&normalizado);
+        snprintf(d->codigo, sizeof d->codigo, "ERR_PRS_02");
+        d->linea = 1; d->columna = 1;
+        snprintf(d->ayuda, sizeof d->ayuda, "Sin memoria para analizar el poema.");
+        return -1;
+    }
     buffer_liberar(&normalizado);
     if (t.cantidad == 0) {
         snprintf(d->codigo, sizeof d->codigo, "ERR_PRS_01");

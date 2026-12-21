@@ -115,6 +115,24 @@ static int ejecutar_programa(const char *ruta, int *estado) {
     return 0;
 }
 
+static int lanzar_destino(const char *ruta, int juego) {
+    printf("Ejecutando %s%s\n", ruta, juego ? " --juego" : "");
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0) return 1;
+    if (pid == 0) {
+        if (juego) execl(ruta, ruta, "--juego", (char *)NULL);
+        else execl(ruta, ruta, (char *)NULL);
+        _exit(127);
+    }
+    int valor = 0;
+    while (waitpid(pid, &valor, 0) < 0) {
+        if (errno != EINTR) return 1;
+    }
+    if (WIFEXITED(valor)) return WEXITSTATUS(valor);
+    return 128 + WTERMSIG(valor);
+}
+
 static long long ahora_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -209,13 +227,32 @@ static int empaquetar_nativo(const char *raiz, const Mundo *m, const char *desti
 int main(int argc, char **argv) {
     char raiz[PATH_MAX];
     obtener_raiz(raiz, sizeof raiz);
+    if (argc >= 2 && (strcmp(argv[1], "vivo") == 0 || strcmp(argv[1], "live") == 0)) {
+        char programa[PATH_MAX];
+        int n = snprintf(programa, sizeof programa, "%s/binarios/vivo", raiz);
+        if (n < 0 || (size_t)n >= sizeof programa) {
+            fprintf(stderr, "Ruta del intérprete vivo demasiado larga.\n");
+            return 1;
+        }
+        setenv("PROSODIA_RAIZ", raiz, 1);
+        char **args = calloc((size_t)argc, sizeof(char *));
+        if (!args) return 1;
+        args[0] = "vivo";
+        for (int i = 2; i < argc; i++) args[i - 1] = argv[i];
+        execv(programa, args);
+        fprintf(stderr, "No se pudo iniciar el intérprete vivo en %s. Ejecutá ./construir.\n", programa);
+        free(args);
+        return 1;
+    }
     if (argc < 2 || strcmp(argv[1], "ayuda") == 0 || strcmp(argv[1], "--ayuda") == 0) {
         printf("Prosodia %s\n", PROSODIA_VERSION);
         printf("Uso: ./prosodia verificar|compilar|ejecutar|determinismo|medir|analizar|huella archivo.prs\n");
+        printf("     ./prosodia vivo [archivo.prs] [--salida carpeta] [--prueba]\n");
         printf("     ./prosodia poema archivo.c [--salida archivo.prs]\n");
         printf("     ./prosodia vocabulario\n");
         printf("     ./prosodia version\n");
-        printf("Opciones: ejecutar --salida carpeta; determinismo --corridas cantidad; compilar --destino nativo|wasm|mundo --salida ruta\n");
+        printf("Opciones: ejecutar --salida carpeta; determinismo --corridas cantidad;\n");
+        printf("          compilar --destino nativo|wasm|mundo --salida ruta [--ver] [--juego]\n");
         return 0;
     }
     if (strcmp(argv[1], "version") == 0 || strcmp(argv[1], "--version") == 0) {
@@ -273,16 +310,29 @@ int main(int argc, char **argv) {
         cantidad_admitidas = 1;
     }
     int cantidad_opciones = argc - 3;
-    if (cantidad_opciones % 2 != 0) {
-        fprintf(stderr, "Opción no admitida. Consultá ./prosodia ayuda.\n");
-        liberar_vocabulario(&vocabulario);
-        return 1;
-    }
     const char *valor_destino = "nativo";
     const char *valor_salida = NULL;
     const char *valor_corridas = "10";
-    for (int i = 0; i < cantidad_opciones; i += 2) {
+    int ver_resultado = 0;
+    int opcion_juego = 0;
+    for (int i = 0; i < cantidad_opciones;) {
         const char *clave = argv[3 + i];
+        if (strcmp(orden, "compilar") == 0 && strcmp(clave, "--ver") == 0) {
+            ver_resultado = 1;
+            i++;
+            continue;
+        }
+        if (strcmp(orden, "compilar") == 0 && strcmp(clave, "--juego") == 0) {
+            opcion_juego = 1;
+            ver_resultado = 1;
+            i++;
+            continue;
+        }
+        if (i + 1 >= cantidad_opciones) {
+            fprintf(stderr, "Opción no admitida. Consultá ./prosodia ayuda.\n");
+            liberar_vocabulario(&vocabulario);
+            return 1;
+        }
         const char *valor = argv[4 + i];
         if (!opcion_admitida(clave, admitidas, cantidad_admitidas)) {
             fprintf(stderr, "Opción no admitida. Consultá ./prosodia ayuda.\n");
@@ -292,6 +342,7 @@ int main(int argc, char **argv) {
         if (strcmp(clave, "--destino") == 0) valor_destino = valor;
         else if (strcmp(clave, "--salida") == 0) valor_salida = valor;
         else if (strcmp(clave, "--corridas") == 0) valor_corridas = valor;
+        i += 2;
     }
     int wasm = 0;
     int mundo_score = 0;
@@ -305,6 +356,11 @@ int main(int argc, char **argv) {
     }
     if (!corridas_validas(valor_corridas)) {
         fprintf(stderr, "Usá entre una y nueve mil novecientas noventa y nueve corridas.\n");
+        liberar_vocabulario(&vocabulario);
+        return 1;
+    }
+    if (ver_resultado && (wasm || mundo_score)) {
+        fprintf(stderr, "Usá --ver solo con destino nativo.\n");
         liberar_vocabulario(&vocabulario);
         return 1;
     }
@@ -443,10 +499,14 @@ int main(int argc, char **argv) {
                 salida = 1;
             } else {
                 char destino[PATH_MAX];
-                if (valor_salida) snprintf(destino, sizeof destino, "%s", valor_salida);
-                else if (mundo_score) snprintf(destino, sizeof destino, "%.*s.mundo", (int)(largo_ruta - 4), ruta);
-                else snprintf(destino, sizeof destino, "%.*s", (int)(largo_ruta - 4), ruta);
-                if (rutas_iguales(destino, ruta)) {
+                int escrito = 0;
+                if (valor_salida) escrito = snprintf(destino, sizeof destino, "%s", valor_salida);
+                else if (mundo_score) escrito = snprintf(destino, sizeof destino, "%.*s.mundo", (int)(largo_ruta - 4), ruta);
+                else escrito = snprintf(destino, sizeof destino, "%.*s", (int)(largo_ruta - 4), ruta);
+                if (escrito < 0 || (size_t)escrito >= sizeof destino) {
+                    fprintf(stderr, "Ruta de salida demasiado larga.\n");
+                    salida = 1;
+                } else if (rutas_iguales(destino, ruta)) {
                     fprintf(stderr, "Elegí otra ruta para no sobrescribir la fuente.\n");
                     salida = 1;
                 } else if (mundo_score) {
@@ -459,6 +519,7 @@ int main(int argc, char **argv) {
                     buffer_liberar(&desc);
                 } else {
                     salida = empaquetar_nativo(raiz, &mundo, destino);
+                    if (salida == 0 && ver_resultado) salida = lanzar_destino(destino, opcion_juego);
                 }
             }
         }
@@ -512,16 +573,21 @@ int main(int argc, char **argv) {
         printf("Poema válido para el núcleo de arranque.\n");
     } else if (strcmp(orden, "compilar") == 0) {
         char destino[PATH_MAX];
+        int escrito = 0;
         if (valor_salida) {
-            snprintf(destino, sizeof destino, "%s", valor_salida);
+            escrito = snprintf(destino, sizeof destino, "%s", valor_salida);
         } else if (wasm) {
-            snprintf(destino, sizeof destino, "%.*s.wasm", (int)(largo_ruta - 4), ruta);
+            escrito = snprintf(destino, sizeof destino, "%.*s.wasm", (int)(largo_ruta - 4), ruta);
         } else {
-            snprintf(destino, sizeof destino, "%.*s", (int)(largo_ruta - 4), ruta);
+            escrito = snprintf(destino, sizeof destino, "%.*s", (int)(largo_ruta - 4), ruta);
         }
         char compilador_ruta[PATH_MAX];
-        snprintf(compilador_ruta, sizeof compilador_ruta, "%s/binarios/prosodiac_etapa2", raiz);
-        if (mundo_score) {
+        int escrito_compilador = snprintf(compilador_ruta, sizeof compilador_ruta, "%s/binarios/prosodiac_etapa2", raiz);
+        if (escrito < 0 || (size_t)escrito >= sizeof destino || escrito_compilador < 0 ||
+            (size_t)escrito_compilador >= sizeof compilador_ruta) {
+            fprintf(stderr, "Ruta de salida demasiado larga.\n");
+            salida = 1;
+        } else if (mundo_score) {
             fprintf(stderr, "El destino mundo solo cubre poemas libres.\n");
             salida = 1;
         } else if (rutas_iguales(destino, ruta) || rutas_iguales(destino, compilador_ruta)) {
@@ -530,6 +596,8 @@ int main(int argc, char **argv) {
         } else if (escribir_archivo_atomico(destino, binario.datos, binario.largo, wasm ? 0644 : 0755)) {
             fprintf(stderr, "No se pudo acceder a la fuente, al compilador o al destino. Revisá los permisos y ejecutá ./construir.\n");
             salida = 1;
+        } else if (ver_resultado) {
+            salida = lanzar_destino(destino, opcion_juego);
         }
     } else if (strcmp(orden, "ejecutar") == 0) {
         const char *tmpdir = getenv("TMPDIR");
