@@ -11,7 +11,7 @@ typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra nu
 rasgos_poeticos clasificar_palabra(const char *palabra);
 
 typedef struct { float x,y,vx,vy,r,vida; unsigned char cr,cg,cb; dominio_poetico d; } P;
-typedef struct { float difusion,brillo,contraste,caos,simetria,densidad,grano,niebla; } Estilo;
+typedef struct { float difusion,brillo,contraste,caos,simetria,densidad,grano,niebla; unsigned char modo; } Estilo;
 typedef struct { P p[4096]; int n; float g,v,l,o,cx,cy,z,h,wt,ws,fx,fy,fd; uint32_t s; unsigned char px[256][256][3]; Estilo es; unsigned char dom_prev; } E;
 
 static uint32_t R(E *e){ uint32_t x=e->s?e->s:1; x^=x<<13; x^=x>>17; x^=x<<5; return e->s=x; }
@@ -33,11 +33,11 @@ static void velar(E *e,int a){ int y,x; for(y=0;y<256;y++){ float t=(float)y/255
 
 static int eq(const char*a,const char*b){ return strcmp(a,b)==0; }
 static void aplicar_estilo_palabra(E *e,const char*w){
-    if(eq(w,"acuarela")||eq(w,"agua")) e->es.difusion=cl(e->es.difusion+.25f,0,1);
-    if(eq(w,"óleo")||eq(w,"oleo")){ e->es.difusion=cl(e->es.difusion-.15f,0,1); e->es.contraste=cl(e->es.contraste+.15f,0,1); }
-    if(eq(w,"tinta")){ e->es.contraste=cl(e->es.contraste+.25f,0,1); e->es.grano=cl(e->es.grano+.1f,0,1); }
-    if(eq(w,"neón")||eq(w,"neon")){ e->es.brillo=cl(e->es.brillo+.35f,0,1); e->es.contraste=cl(e->es.contraste+.2f,0,1); }
-    if(eq(w,"bruma")||eq(w,"niebla")){ e->es.niebla=cl(e->es.niebla+.25f,0,1); e->es.difusion=cl(e->es.difusion+.15f,0,1); }
+    if(eq(w,"acuarela")){ e->es.modo=1; e->es.difusion=cl(e->es.difusion+.35f,0,1); e->es.niebla=cl(e->es.niebla+.08f,0,1); }
+    if(eq(w,"óleo")||eq(w,"oleo")){ e->es.modo=4; e->es.difusion=cl(e->es.difusion-.1f,0,1); e->es.contraste=cl(e->es.contraste+.18f,0,1); e->es.grano=cl(e->es.grano+.15f,0,1); }
+    if(eq(w,"tinta")){ e->es.modo=2; e->es.contraste=cl(e->es.contraste+.3f,0,1); e->es.grano=cl(e->es.grano+.12f,0,1); e->es.difusion=cl(e->es.difusion-.1f,0,1); }
+    if(eq(w,"neón")||eq(w,"neon")){ e->es.modo=3; e->es.brillo=cl(e->es.brillo+.4f,0,1); e->es.contraste=cl(e->es.contraste+.2f,0,1); }
+    if(eq(w,"bruma")||eq(w,"niebla")){ e->es.niebla=cl(e->es.niebla+.28f,0,1); e->es.difusion=cl(e->es.difusion+.18f,0,1); }
     if(eq(w,"oscuro")||eq(w,"sombras")){ e->o+=.1f; e->es.contraste=cl(e->es.contraste+.1f,0,1); }
     if(eq(w,"brillante")||eq(w,"luz")){ e->l+=.12f; e->es.brillo=cl(e->es.brillo+.2f,0,1); }
     if(eq(w,"caos")) e->es.caos=cl(e->es.caos+.25f,0,1);
@@ -87,6 +87,10 @@ static void paso(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; float t,pull;
 
 static void dib(E *e){ int i; for(i=0;i<e->n;i++){ P *p=&e->p[i]; int a,ra,j; float tx,ty; if(p->vida<=0) continue; a=(int)(8+p->vida*.18f+e->es.brillo*10.0f); if(a>56)a=56; ra=(int)(p->r*e->z); if(ra<1)ra=1; tx=p->x-p->vx*2.8f; ty=p->y-p->vy*2.8f; if(p->d==DOMINIO_SONIDO){ for(j=0;j<28;j++){ float ang=j*.2244f, rr=(p->r+(70-p->vida)*.5f); int aa=a-(int)(rr*.12f); if(aa<2) aa=2; pon(e,(int)(p->x+cosf(ang)*rr),(int)(p->y+sinf(ang)*rr),p->cr,p->cg,p->cb,aa); } }
     else if(p->d==DOMINIO_FORMA){ int k=(int)p->r; for(j=-k;j<=k;j++){ pon(e,(int)p->x+j,(int)p->y-k,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+j,(int)p->y+k,p->cr,p->cg,p->cb,a); pon(e,(int)p->x-k,(int)p->y+j,p->cr,p->cg,p->cb,a); pon(e,(int)p->x+k,(int)p->y+j,p->cr,p->cg,p->cb,a); } cir(e,(int)p->x,(int)p->y,1,p->cr,p->cg,p->cb,a+8>60?60:a+8); }
+    else if(e->es.modo==2){ lin(e,(int)tx,(int)ty,(int)p->x,(int)p->y,p->cr/3,p->cg/3,p->cb/3,a/2+10); pon(e,(int)p->x,(int)p->y,p->cr,p->cg,p->cb,a); }
+    else if(e->es.modo==3){ cir(e,(int)p->x,(int)p->y,ra+3,p->cr,p->cg,p->cb,a/4+2); cir(e,(int)p->x,(int)p->y,ra,p->cr,p->cg,p->cb,a/2+4); pon(e,(int)p->x,(int)p->y,255,255,255,a/2+8); }
+    else if(e->es.modo==1){ cir(e,(int)p->x,(int)p->y,ra+4,p->cr,p->cg,p->cb,a/5+2); cir(e,(int)p->x,(int)p->y,ra+2,p->cr,p->cg,p->cb,a/3+2); lin(e,(int)tx,(int)ty,(int)p->x,(int)p->y,p->cr,p->cg,p->cb,a/4+2); }
+    else if(e->es.modo==4){ cir(e,(int)p->x,(int)p->y,ra+2,p->cr,p->cg,p->cb,a/2+6); cir(e,(int)p->x,(int)p->y,ra,p->cr,p->cg,p->cb,a/2+10); pon(e,(int)(p->x+1),(int)(p->y-1),255,255,240,a/5+2); }
     else { lin(e,(int)tx,(int)ty,(int)p->x,(int)p->y,p->cr,p->cg,p->cb,a/2+3); cir(e,(int)p->x,(int)p->y,ra,p->cr,p->cg,p->cb,a); if(p->vida>20) pon(e,(int)(p->x-p->vx*5.5f),(int)(p->y-p->vy*5.5f),p->cr,p->cg,p->cb,a/4+2); } } }
 
 static void textura(E *e){ int y,x; if(e->es.grano<=0 && e->es.difusion<=0.2f) return; for(y=1;y<255;y++) for(x=1;x<255;x++){ unsigned char *q=e->px[y][x]; int n=((int)(R(e)%9)-4)*(int)(e->es.grano*8+e->es.difusion*3); int r=q[0]+n, g=q[1]+n, b=q[2]+n; q[0]=(unsigned char)(r<0?0:r>255?255:r); q[1]=(unsigned char)(g<0?0:g>255?255:g); q[2]=(unsigned char)(b<0?0:b>255?255:b); } }
