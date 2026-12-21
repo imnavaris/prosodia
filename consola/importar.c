@@ -305,15 +305,15 @@ int importar_c_a_poema(const unsigned char *datos, size_t largo, Buffer *poema, 
     Rasgos r = leer_rasgos(&c);
     free(c.f);
     uint64_t h = fnv64(datos, largo);
-    int turno = 0;
+    int emitidas = 0;
     escribir_estrofa(poema, &aperturas[h % 3]);
-    if (r.recursivas > 0) escribir_estrofa(poema, &espejos[(h >> 4) & 1]);
-    if (r.bucles > 0 && turno < 3) { escribir_estrofa(poema, &ruedas[(h >> 8) & 1]); turno++; }
-    if (r.ramas > 0 && turno < 3) { escribir_estrofa(poema, &caminos[(h >> 12) & 1]); turno++; }
-    if (r.espacios > 0 && turno < 3) { escribir_estrofa(poema, &jardines[(h >> 16) & 1]); turno++; }
-    if (r.cuentas > 0 && turno < 3) { escribir_estrofa(poema, &mareas[(h >> 20) & 1]); turno++; }
-    if (r.voces > 0 && turno < 3) { escribir_estrofa(poema, &voces[(h >> 24) & 1]); turno++; }
-    if (turno == 0) escribir_estrofa(poema, &voces[(h >> 28) & 1]);
+    if (r.recursivas > 0) { escribir_estrofa(poema, &espejos[(h >> 4) & 1]); emitidas++; }
+    if (r.bucles > 0) { escribir_estrofa(poema, &ruedas[(h >> 8) & 1]); emitidas++; }
+    if (r.ramas > 0) { escribir_estrofa(poema, &caminos[(h >> 12) & 1]); emitidas++; }
+    if (r.espacios > 0) { escribir_estrofa(poema, &jardines[(h >> 16) & 1]); emitidas++; }
+    if (r.cuentas > 0) { escribir_estrofa(poema, &mareas[(h >> 20) & 1]); emitidas++; }
+    if (r.voces > 0) { escribir_estrofa(poema, &voces[(h >> 24) & 1]); emitidas++; }
+    if (emitidas == 0) escribir_estrofa(poema, &voces[(h >> 28) & 1]);
     escribir_estrofa(poema, &cierres[(h >> 32) % 3]);
     return 0;
 }

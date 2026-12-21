@@ -138,7 +138,12 @@ static int es_vacia(const char *p) {
         "ello", "ellos", "ellas", "nosotros", "vosotros", "yo", "ella", "ellos",
         "le", "les", "me", "te", "nos", "os", "mucho", "mucha", "muchos", "muchas",
         "poco", "poca", "tanto", "tanta", "tan", "cuan", "sea", "sino", "aunque",
-        "porque", "pues", "mientras", "sino", "jamás", "jamas", "nunca", "no", "si", "sí", NULL
+        "porque", "pues", "mientras", "sino", "jamás", "jamas", "nunca", "no", "si", "sí",
+        "aquello", "eso", "esto", "aquellos", "aquellas", "cualquiera", "quienquiera",
+        "consigo", "usted", "ustedes", "vos", "nosotras", "vosotras", "ambos", "ambas",
+        "demas", "quizas", "quiza", "acaso", "apenas", "casi", "salvo", "excepto",
+        "mediante", "despacio", "lejos", "cerca", "dentro", "fuera", "arriba", "abajo",
+        "adentro", "afuera", "encima", "debajo", "delante", "detras", "alrededor", NULL
     };
     for (int i = 0; vacias[i]; i++) if (strcmp(p, vacias[i]) == 0) return 1;
     return 0;
@@ -203,6 +208,7 @@ static int es_adjetivo(const char *p) {
         "opaca", "intenso", "intensa", "lento", "lenta", "rapido", "rapida", "veloz",
         "antiguo", "antigua", "sagrado", "sagrada", "secreto", "secreta", "desnudo",
         "desnuda", "abierto", "abierta", "cerrado", "cerrada", "quebrado", "quebrada",
+        "fino", "fina", "dormido", "dormida", "minimo", "minima", "aislado", "aislada",
         NULL
     };
     for (int i = 0; adjs[i]; i++) if (strcmp(p, adjs[i]) == 0) return 1;
@@ -301,30 +307,15 @@ static int accion_de_verbo(const char *p) {
     return ACC_NINGUNA;
 }
 
-static int parece_verbo(const char *texto, const char *p) {
-    size_t l = strlen(texto);
-    uint32_t cp = 0;
-    size_t pos = 0, n = strlen(texto);
-    if (n) {
-        while (pos < n) {
-            uint32_t aux;
-            if (decodificar((const unsigned char *)texto, n, &pos, &aux) <= 0) break;
-            cp = aux;
-        }
+static int terminacion_verbal(const char *p) {
+    size_t lo = strlen(p);
+    static const char *sufijos[] = {
+        "aba", "aban", "aron", "ieron", "ando", "iendo", "aria", "iria", NULL
+    };
+    for (int i = 0; sufijos[i]; i++) {
+        size_t ls = strlen(sufijos[i]);
+        if (lo > ls && strcmp(p + lo - ls, sufijos[i]) == 0) return 1;
     }
-    if (cp == 0xf3) return 1;
-    size_t lp = strlen(p);
-    if (lp > 3 && (strcmp(p + lp - 3, "aba") == 0 || strcmp(p + lp - 3, "ado") == 0 ||
-                   strcmp(p + lp - 3, "ido") == 0 || strcmp(p + lp - 3, "era") == 0 ||
-                   strcmp(p + lp - 3, "ian") == 0 || strcmp(p + lp - 3, "aba") == 0)) return 1;
-    if (lp > 4 && (strcmp(p + lp - 4, "aban") == 0 || strcmp(p + lp - 4, "aron") == 0 ||
-                   strcmp(p + lp - 4, "ieron") == 0 || strcmp(p + lp - 4, "aria") == 0 ||
-                   strcmp(p + lp - 4, "iria") == 0 || strcmp(p + lp - 4, "ando") == 0 ||
-                   strcmp(p + lp - 4, "iendo") == 0)) return 1;
-    if (strstr(p, "iendo") || strstr(p, "ando")) return 1;
-    if (lp > 2 && (strcmp(p + lp - 2, "ar") == 0 || strcmp(p + lp - 2, "er") == 0 ||
-                   strcmp(p + lp - 2, "ir") == 0)) return 1;
-    (void)l;
     return 0;
 }
 
@@ -601,12 +592,12 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
         }
         int accion = accion_de_verbo(p->pleg);
         if (accion == ACC_NINGUNA && lema_pleg[0]) accion = accion_de_verbo(lema_pleg);
-        int verbo_por_forma = parece_verbo(p->texto, p->pleg);
         double cr, cg, cb;
         int es_color = color_de(p->pleg, &cr, &cg, &cb);
         int verbo = 0;
         if (accion != ACC_NINGUNA && !era_articulo && !es_color && !es_adjetivo(p->pleg)) verbo = 1;
-        else if (accion != ACC_NINGUNA && categoria == 1 && verbo_por_forma) verbo = 1;
+        else if (categoria == 1 && !es_color && !es_adjetivo(p->pleg) &&
+                 (!era_articulo || terminacion_verbal(p->pleg))) verbo = 1;
         if (verbo) {
             p->tipo = PAL_VERBO;
             if (accion == ACC_NINGUNA) {

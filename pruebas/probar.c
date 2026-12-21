@@ -399,6 +399,32 @@ static void probar_mundo(void) {
     ResultadoMundo rc;
     exigir(ejecutar_mundo(&mc, NULL, "", 0, &rc) == 0, "La escena importada de C falló");
     buffer_liberar(&poema);
+    const char *codigo_completo =
+        "int main(void) { int v[4]; for (int i = 0; i < 4; i++) { v[i] = i + 1; printf(\"%d\", v[i]); } return 0; }\n";
+    Buffer poema_completo = {0};
+    exigir(importar_c_a_poema((const unsigned char *)codigo_completo, strlen(codigo_completo),
+                              &poema_completo, &d) == 0,
+           "No se pudo importar C con todos los rasgos");
+    buffer_poner(&poema_completo, 0);
+    exigir(strstr((char *)poema_completo.datos, "rueda") != NULL || strstr((char *)poema_completo.datos, "lluvia") != NULL,
+           "La importación perdió el rasgo de bucle");
+    exigir(strstr((char *)poema_completo.datos, "jardín") != NULL || strstr((char *)poema_completo.datos, "casillas") != NULL,
+           "La importación perdió el rasgo de arreglo");
+    exigir(strstr((char *)poema_completo.datos, "mano cuenta") != NULL || strstr((char *)poema_completo.datos, "mar reparte") != NULL,
+           "La importación perdió el rasgo de cuenta");
+    exigir(strstr((char *)poema_completo.datos, "voz cruza") != NULL || strstr((char *)poema_completo.datos, "boca dice") != NULL,
+           "La importación perdió el rasgo de salida");
+    buffer_liberar(&poema_completo);
+    const char *haiku = "Luz en el agua.\nUn pájaro cruza el cielo\ny el mundo calla.\n";
+    Mundo mh;
+    exigir(analizar_mundo((const unsigned char *)haiku, strlen(haiku), &dic, &mh, &d) == 0,
+           "Haiku rechazado");
+    for (int i = 0; i < mh.cantidad_entidades; i++) {
+        exigir(strcmp(mh.entidades[i].palabra, "calla") != 0, "Verbo conjugado tomado como entidad");
+    }
+    int hay_sonar = 0;
+    for (int i = 0; i < mh.cantidad_reglas; i++) if (mh.reglas[i].accion == ACC_SONAR) hay_sonar = 1;
+    exigir(hay_sonar, "Verbo conjugado sin acción");
     Buffer serial = {0};
     exigir(serializar_mundo(&m, &serial) == 0, "No se pudo serializar el mundo");
     Buffer corrupto = {0};
