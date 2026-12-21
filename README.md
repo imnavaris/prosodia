@@ -6,7 +6,7 @@ El repositorio también conserva un pequeño compilador autohospedado de 63 vers
 
 ## Qué se puede hacer
 
-- Leer un poema libre en español y analizar qué entidades, acciones y relaciones detecta.
+- Leer un poema libre en español y analizar qué entidades, acciones y relaciones detecta. Las líneas muy largas se dividen en versos por puntuación.
 - Ejecutarlo para obtener cuadros de imagen y un archivo de audio.
 - Verificar que dos ejecuciones producen exactamente el mismo resultado.
 - Compilar el poema a un ejecutable autónomo que lleva su plan incorporado.
@@ -19,6 +19,7 @@ El repositorio también conserva un pequeño compilador autohospedado de 63 vers
 - Linux x86-64.
 - GCC, GNU binutils, coreutils y un intérprete de órdenes compatible con `sh`.
 - `libsdl2` y `pkg-config` para la ventana, el audio y el juego. Sin SDL2 el proyecto se compila igual y funciona en modo offline.
+- `unzip` solo para regenerar el léxico desde los datos de SpanishForge.
 
 No se usa Python en ninguna parte del proyecto.
 
@@ -101,9 +102,19 @@ Si no se pasa ninguna opción y hay un entorno gráfico disponible (`DISPLAY` o 
 
 El resultado es un poema en español que refleja los rasgos del archivo C —recursión, repetición, bifurcaciones, arreglos, cuentas y salidas— sin conservar identificadores, llaves, signos de igual, barras, cifras ni instrucciones traducidas literalmente. El poema generado se puede verificar, analizar y ejecutar como cualquier otro.
 
+Hay cinco programas C de ejemplo y sus poemas ya generados en `ejemplos/c/`:
+
+```sh
+./prosodia poema ejemplos/c/burbuja.c --salida ejemplos/c/burbuja.prs
+./prosodia compilar ejemplos/c/burbuja.prs --salida ./burbuja_auto
+./burbuja_auto --offline salida_burbuja
+```
+
+La importación incluye todas las estrofas temáticas correspondientes a los rasgos detectados. Si el archivo no tiene rasgos reconocibles, el poema cae en una estrofa de voz por defecto.
+
 ## El léxico
 
-Prosodia incluye `diccionarios/lexico.bin`, un corpus de 558.081 formas plegadas derivado de SpanishForge: 601.129 formas flexionadas y 51.518 lemas del español. Cada forma está clasificada como verbo, sustantivo o adjetivo.
+Prosodia incluye `diccionarios/lexico.bin`, un corpus de 574.510 formas plegadas derivado de SpanishForge: 601.129 formas flexionadas y 51.518 lemas del español, más adverbios, preposiciones, pronombres, conjunciones, determinantes, interjecciones y numerales de `phrases.json`. Cada forma está clasificada como verbo, sustantivo, adjetivo, adverbio o funcional. Los participios regulares también generan sus variantes femeninas y plurales.
 
 El archivo usa `mmap` y una tabla hash incorporada, de modo que el programa no recorre listas ni reconstruye la tabla en cada ejecución. La fuente, la licencia y el procedimiento reproducible de regeneración están en `diccionarios/LEEME.md` y `herramientas/actualizar_lexico.sh`.
 
@@ -121,8 +132,9 @@ El archivo usa `mmap` y una tabla hash incorporada, de modo que el programa no r
 | `nucleo/` | Compilador autohospedado de 63 versos y programa de arranque. |
 | `nucleo/interprete/plan.prs` | Intérprete de planes escrito en Prosodia. |
 | `ejemplos/` | Poemas de ejemplo para probar el sistema. |
+| `ejemplos/c/` | Cinco programas C básicos y sus poemas generados. |
 | `pruebas/` | Casos válidos, inválidos, mutaciones, determinismo y pruebas del núcleo. |
-| `herramientas/` | Generador del léxico y script de verificación de producción. |
+| `herramientas/` | Generador del léxico, extractor de frases y script de verificación de producción. |
 
 ## Núcleo de arranque
 

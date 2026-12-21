@@ -272,7 +272,7 @@ static void probar_wasm(void) {
 static void probar_lexico(void) {
     Diccionario dic;
     exigir(cargar_diccionario(".", &dic) == 0, "No se pudo cargar el léxico masivo");
-    exigir(dic.cantidad >= 500000, "El léxico debe superar 500000 formas");
+    exigir(dic.cantidad >= 570000, "El léxico debe superar 570000 formas");
     struct { const char *palabra; int silabas; int tonica; } casos[] = {
         { "corazón", 3, 3 }, { "poesía", 4, 3 }, { "guerra", 2, 1 }, { "río", 2, 1 },
         { "rio", 1, 1 }, { "árbol", 2, 1 }, { "canción", 2, 2 }, { "ventana", 3, 2 }
@@ -289,9 +289,15 @@ static void probar_lexico(void) {
     analizar_morfema(&dic, "zurumbático", 1, 1, &mu);
     exigir(strcmp(mc.lema, "cantar") == 0 && strcmp(mc.categoria, "Verbo") == 0, "Flexión verbal masiva");
     exigir(strcmp(md.lema, "desvanecer") == 0 && strcmp(md.categoria, "Verbo") == 0, "Flexión acentuada");
-    Morfema ma2;
+    Morfema ma2, madv, madj, mfunc;
     analizar_morfema(&dic, "casa", 1, 1, &ma2);
     exigir(strcmp(ma.lema, ma2.lema) == 0 && strcmp(ma.categoria, ma2.categoria) == 0, "Mayúsculas plegadas");
+    analizar_morfema(&dic, "despacio", 1, 1, &madv);
+    analizar_morfema(&dic, "abandonada", 1, 1, &madj);
+    analizar_morfema(&dic, "aunque", 1, 1, &mfunc);
+    exigir(madv.conocida && strcmp(madv.categoria, "Adverbio") == 0, "Adverbios del léxico ampliado");
+    exigir(madj.conocida && strcmp(madj.categoria, "Adjetivo") == 0, "Participios flexivos del léxico ampliado");
+    exigir(mfunc.conocida && strcmp(mfunc.categoria, "Funcional") == 0, "Palabras funcionales del léxico ampliado");
     int cantidad = dic.cantidad;
     exigir(!mu.conocida && strcmp(mu.lema, "zurumbático") == 0, "Palabra desconocida estable");
     liberar_diccionario(&dic);
@@ -425,6 +431,32 @@ static void probar_mundo(void) {
     int hay_sonar = 0;
     for (int i = 0; i < mh.cantidad_reglas; i++) if (mh.reglas[i].accion == ACC_SONAR) hay_sonar = 1;
     exigir(hay_sonar, "Verbo conjugado sin acción");
+    const char *prosa =
+        "La ciudad despierta con los ojos húmedos y un tren atraviesa la memoria de los barrios "
+        "mientras deja atrás un rastro de luces amarillas sobre el andén vacío. "
+        "Alguien escribe su nombre en el vidrio empañado, alguien recuerda una casa que ya no existe "
+        "y conversa con la lluvia sin recibir respuesta alguna. "
+        "Las persianas se levantan como párpados cansados y el pan huele a infancia en la esquina.\n";
+    Mundo mp;
+    exigir(analizar_mundo((const unsigned char *)prosa, strlen(prosa), &dic, &mp, &d) == 0,
+           "Prosa poética rechazada");
+    exigir(mp.versos >= 2 && mp.estrofas == 1, "La prosa larga no se dividió en versos");
+    ResultadoMundo rp;
+    exigir(ejecutar_mundo(&mp, NULL, "", 0, &rp) == 0, "Escena de prosa dividida falló");
+    Buffer muchas = {0};
+    for (int i = 0; i < 80; i++) {
+        char pieza[32];
+        int n = snprintf(pieza, sizeof pieza, "zurumbatico%02d ", i);
+        buffer_agregar(&muchas, pieza, (size_t)n);
+    }
+    buffer_agregar(&muchas, "\n", 1);
+    Mundo mm;
+    exigir(analizar_mundo(muchas.datos, muchas.largo, &dic, &mm, &d) == 0,
+           "Poema con muchas entidades rechazado");
+    exigir(mm.cantidad_entidades == MUNDO_MAX_ENTIDADES, "Tope de entidades incorrecto");
+    ResultadoMundo rm;
+    exigir(ejecutar_mundo(&mm, NULL, "", 0, &rm) == 0, "Escena con tope de entidades falló");
+    buffer_liberar(&muchas);
     Buffer serial = {0};
     exigir(serializar_mundo(&m, &serial) == 0, "No se pudo serializar el mundo");
     Buffer corrupto = {0};

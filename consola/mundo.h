@@ -4,8 +4,8 @@
 #include "funciones.h"
 #include "lengua.h"
 
-#define MUNDO_MAX_ENTIDADES 32
-#define MUNDO_MAX_REGLAS 96
+#define MUNDO_MAX_ENTIDADES 64
+#define MUNDO_MAX_REGLAS 192
 
 enum {
     FORMA_TORRE = 0, FORMA_OLA, FORMA_LUZ, FORMA_ARBOL,

@@ -1,4 +1,4 @@
-Léxico: 558081 formas masivas, categorías, tildes y mayúsculas.
+Léxico: 574510 formas masivas, categorías, tildes y mayúsculas.
 Mundo poético: Benedetti, entradas raras, plan corrupto y ejemplo C deterministas.
 Autónomo: ELF embebido, offline, ventana SDL, juego determinista e intérprete Prosodia.
 Casos validos: 100/100

@@ -146,6 +146,8 @@ static void plegar_texto(const char *entrada, char *salida, size_t cap) {
 static const char *nombre_categoria(unsigned char c) {
     if (c == 1) return "Verbo";
     if (c == 2) return "Adjetivo";
+    if (c == 3) return "Adverbio";
+    if (c == 4) return "Funcional";
     return "Sustantivo";
 }
 

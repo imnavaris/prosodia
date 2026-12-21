@@ -378,7 +378,10 @@ int main(int argc, char **argv) {
         } else if (strcmp(orden, "analizar") == 0) {
             Buffer desc = {0};
             describir_mundo(&mundo, &desc);
-            fwrite(desc.datos, 1, desc.largo, stdout);
+            if (desc.largo && fwrite(desc.datos, 1, desc.largo, stdout) != desc.largo) {
+                fprintf(stderr, "No se pudo escribir el análisis en la salida estándar.\n");
+                salida = 1;
+            }
             buffer_liberar(&desc);
         } else if (strcmp(orden, "huella") == 0) {
             Buffer huella = {0};

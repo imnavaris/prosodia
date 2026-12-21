@@ -116,8 +116,7 @@ static int ejecutar_ventana(const Mundo *m, int auto_cierre, int juego) {
     }
     double px = 0.5, py = 0.5;
     int recogidos = 0, total = m->cantidad_entidades;
-    if (total > 48) total = 48;
-    int coleccion[48];
+    int coleccion[MUNDO_MAX_ENTIDADES];
     memset(coleccion, 0, sizeof coleccion);
     int activo = 1, cuadro = 0;
     Uint32 inicio = SDL_GetTicks();
@@ -144,7 +143,7 @@ static int ejecutar_ventana(const Mundo *m, int auto_cierre, int juego) {
             if (px > 0.96) px = 0.96;
             if (py < 0.06) py = 0.06;
             if (py > 0.94) py = 0.94;
-            for (int i = 0; i < m->cantidad_entidades && i < 48; i++) {
+            for (int i = 0; i < m->cantidad_entidades; i++) {
                 if (coleccion[i]) continue;
                 double ex = m->entidades[i].x, ey = m->entidades[i].y;
                 double dx = px - ex, dy = py - ey;
@@ -153,7 +152,7 @@ static int ejecutar_ventana(const Mundo *m, int auto_cierre, int juego) {
         }
         if (escena_cuadro(m, cuadro, fb) != 0) break;
         if (juego) {
-            for (int i = 0; i < m->cantidad_entidades && i < 48; i++) {
+            for (int i = 0; i < m->cantidad_entidades; i++) {
                 if (coleccion[i]) continue;
                 int x = (int)(m->entidades[i].x * ancho), y = (int)(m->entidades[i].y * alto);
                 pintar_circulo(fb, x, y, 4, (int)m->entidades[i].color[0], (int)m->entidades[i].color[1], (int)m->entidades[i].color[2]);
@@ -203,13 +202,13 @@ static int ejecutar_juego_prueba(const Mundo *m) {
     unsigned char *fb = malloc((size_t)ESCENA_ANCHO * ESCENA_ALTO * 3);
     if (!fb) return 1;
     double px = 0.5, py = 0.5;
-    int recogidos = 0, total = m->cantidad_entidades > 48 ? 48 : m->cantidad_entidades;
-    int coleccion[48];
+    int recogidos = 0, total = m->cantidad_entidades;
+    int coleccion[MUNDO_MAX_ENTIDADES];
     memset(coleccion, 0, sizeof coleccion);
     Buffer todo = {0};
     for (int paso = 0; paso < 240; paso++) {
         int objetivo = -1;
-        for (int i = 0; i < m->cantidad_entidades && i < 48; i++) if (!coleccion[i]) { objetivo = i; break; }
+        for (int i = 0; i < m->cantidad_entidades; i++) if (!coleccion[i]) { objetivo = i; break; }
         if (objetivo >= 0) {
             double dx = m->entidades[objetivo].x - px, dy = m->entidades[objetivo].y - py;
             double l = sqrt(dx * dx + dy * dy);

@@ -93,8 +93,39 @@ static void minusculas(const char *entrada, char *salida, size_t cap) {
     salida[o] = 0;
 }
 
+static int insertar(Registro *regs, uint32_t *tabla, size_t cap, size_t *n,
+                    const char *lema_entrada, const char *forma_entrada, unsigned char cat) {
+    char lema[64], forma[64], pleg[64];
+    minusculas(lema_entrada, lema, sizeof lema);
+    minusculas(forma_entrada, forma, sizeof forma);
+    plegar_utf8(forma, pleg, sizeof pleg);
+    if (!pleg[0]) return 0;
+    uint64_t h = fnv64((const unsigned char *)pleg, strlen(pleg));
+    size_t slot = (size_t)(h & (cap - 1));
+    while (tabla[slot]) {
+        size_t idx = tabla[slot] - 1;
+        if (strcmp(regs[idx].pleg, pleg) == 0) {
+            unsigned char previa = regs[idx].cat;
+            if (cat == 1 && previa != 1) {
+                regs[idx].cat = cat;
+                snprintf(regs[idx].lema, sizeof regs[idx].lema, "%s", lema);
+            }
+            return 0;
+        }
+        slot = (slot + 1) & (cap - 1);
+    }
+    if (*n >= cap) return -1;
+    size_t idx = (*n)++;
+    snprintf(regs[idx].pleg, sizeof regs[idx].pleg, "%s", pleg);
+    snprintf(regs[idx].lema, sizeof regs[idx].lema, "%s", lema);
+    regs[idx].cat = cat;
+    tabla[slot] = (uint32_t)(idx + 1);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *salida = argc > 1 ? argv[1] : "diccionarios/lexico.bin";
+    const char *extras = argc > 2 ? argv[2] : NULL;
     size_t cap = 1u << 20, n = 0;
     Registro *regs = calloc(cap, sizeof(Registro));
     uint32_t *tabla = calloc(cap, sizeof(uint32_t));
@@ -115,44 +146,57 @@ int main(int argc, char **argv) {
         if (k < 3) continue;
         char *fin = strchr(campos[2], '\n');
         if (fin) *fin = 0;
-        char lema[64], forma[64], pleg[64];
-        minusculas(campos[0], lema, sizeof lema);
-        minusculas(campos[2], forma, sizeof forma);
-        plegar_utf8(forma, pleg, sizeof pleg);
-        if (!pleg[0]) continue;
         unsigned char cat = 0;
         if (strcmp(campos[1], "verb") == 0) cat = 1;
         else if (strcmp(campos[1], "noun") == 0) cat = 0;
         else if (strcmp(campos[1], "adjective") == 0) cat = 2;
-        uint64_t h = fnv64((const unsigned char *)pleg, strlen(pleg));
-        size_t slot = (size_t)(h & (cap - 1));
-        int encontrado = 0;
-        while (tabla[slot]) {
-            size_t idx = tabla[slot] - 1;
-            if (strcmp(regs[idx].pleg, pleg) == 0) {
-                if (cat == 1 && regs[idx].cat != 1) { regs[idx].cat = 1; snprintf(regs[idx].lema, sizeof regs[idx].lema, "%s", lema); }
-                encontrado = 1;
-                break;
+        if (insertar(regs, tabla, cap, &n, campos[0], campos[2], cat)) return 1;
+        if (cat == 1 && k >= 4 && strstr(campos[3], "ptcp")) {
+            size_t lf = strlen(campos[2]);
+            if (lf >= 2 && lf < 60 && campos[2][lf - 1] == 'o') {
+                char fem[64], plur[64], femp[64];
+                memcpy(fem, campos[2], lf - 1);
+                fem[lf - 1] = 'a';
+                fem[lf] = 0;
+                snprintf(plur, sizeof plur, "%ss", campos[2]);
+                memcpy(femp, campos[2], lf - 1);
+                femp[lf - 1] = 'a';
+                femp[lf] = 's';
+                femp[lf + 1] = 0;
+                if (insertar(regs, tabla, cap, &n, campos[2], fem, 2)) return 1;
+                if (insertar(regs, tabla, cap, &n, campos[2], plur, 2)) return 1;
+                if (insertar(regs, tabla, cap, &n, campos[2], femp, 2)) return 1;
             }
-            slot = (slot + 1) & (cap - 1);
-        }
-        if (!encontrado) {
-            if (n >= cap) break;
-            snprintf(regs[n].pleg, sizeof regs[n].pleg, "%s", pleg);
-            snprintf(regs[n].lema, sizeof regs[n].lema, "%s", lema);
-            regs[n].cat = cat;
-            tabla[slot] = (uint32_t)(n + 1);
-            n++;
         }
     }
-    FILE *f = fopen(salida, "wb");
+    if (extras) {
+        FILE *fe = fopen(extras, "r");
+        if (!fe) return 1;
+        char linea_extra[256];
+        while (fgets(linea_extra, sizeof linea_extra, fe)) {
+            char *tab = strchr(linea_extra, '\t');
+            if (!tab) continue;
+            *tab = 0;
+            int cat = atoi(tab + 1);
+            if (cat < 0 || cat > 4) continue;
+            char *nl = strchr(linea_extra, '\n');
+            if (nl) *nl = 0;
+            char *nl2 = strchr(linea_extra, '\r');
+            if (nl2) *nl2 = 0;
+            if (insertar(regs, tabla, cap, &n, linea_extra, linea_extra, (unsigned char)cat)) return 1;
+        }
+        fclose(fe);
+    }
+    char temporal[1024];
+    if (snprintf(temporal, sizeof temporal, "%s.tmp", salida) >= (int)sizeof temporal) return 1;
+    FILE *f = fopen(temporal, "wb");
     if (!f) return 1;
     uint32_t total = (uint32_t)n;
     uint32_t tcap = 1;
     while (tcap < total * 2u + 1u) tcap <<= 1;
     uint32_t *t = malloc((size_t)tcap * sizeof(uint32_t));
     uint32_t *offsets = malloc((size_t)total * sizeof(uint32_t));
-    if (!t || !offsets) return 1;
+    if (!t || !offsets) { fclose(f); remove(temporal); return 1; }
     memset(t, 0xff, (size_t)tcap * sizeof(uint32_t));
     size_t pos = 0;
     for (uint32_t i = 0; i < total; i++) {
@@ -165,22 +209,38 @@ int main(int argc, char **argv) {
         while (t[slot] != 0xffffffffu) slot = (slot + 1u) & (tcap - 1u);
         t[slot] = offsets[i];
     }
-    fwrite("LEX2", 1, 4, f);
-    fwrite(&total, 4, 1, f);
-    fwrite(&tcap, 4, 1, f);
-    fwrite(t, 4, tcap, f);
-    for (size_t i = 0; i < n; i++) {
+    int escritura_ok = 1;
+    if (fwrite("LEX2", 1, 4, f) != 4) escritura_ok = 0;
+    if (escritura_ok && fwrite(&total, 4, 1, f) != 1) escritura_ok = 0;
+    if (escritura_ok && fwrite(&tcap, 4, 1, f) != 1) escritura_ok = 0;
+    if (escritura_ok && fwrite(t, 4, tcap, f) != tcap) escritura_ok = 0;
+    for (size_t i = 0; escritura_ok && i < n; i++) {
         uint16_t lp = (uint16_t)strlen(regs[i].pleg);
         uint16_t ll = (uint16_t)strlen(regs[i].lema);
         unsigned char cat = regs[i].cat;
-        fwrite(&lp, 2, 1, f);
-        fwrite(&ll, 2, 1, f);
-        fwrite(&cat, 1, 1, f);
-        fputc(0, f);
-        fwrite(regs[i].pleg, 1, lp, f);
-        fwrite(regs[i].lema, 1, ll, f);
+        if (fwrite(&lp, 2, 1, f) != 1 || fwrite(&ll, 2, 1, f) != 1 ||
+            fwrite(&cat, 1, 1, f) != 1 || fputc(0, f) == EOF ||
+            fwrite(regs[i].pleg, 1, lp, f) != lp || fwrite(regs[i].lema, 1, ll, f) != ll) {
+            escritura_ok = 0;
+        }
     }
-    fclose(f);
+    int cierre_fallo = fclose(f) != 0;
+    if (!escritura_ok || cierre_fallo) {
+        remove(temporal);
+        free(offsets);
+        free(t);
+        free(tabla);
+        free(regs);
+        return 1;
+    }
+    if (rename(temporal, salida) != 0) {
+        remove(temporal);
+        free(offsets);
+        free(t);
+        free(tabla);
+        free(regs);
+        return 1;
+    }
     free(offsets);
     free(t);
     fprintf(stderr, "Lexico: %u formas -> %s\n", total, salida);

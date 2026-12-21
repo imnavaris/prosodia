@@ -483,8 +483,10 @@ static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
     Buffer actual = {0};
     int clausula = 0;
     int verso_con_texto = 0;
+    int linea_con_texto = 0;
     int en_estrofa = 0;
     int oracion = 1;
+    int palabras_verso = 0;
     while (i < largo) {
         uint32_t cp;
         size_t antes = i;
@@ -495,31 +497,47 @@ static void separar_texto(const unsigned char *datos, size_t largo, Texto *t) {
             escribir_cp(bytes, sizeof bytes, &ob, cp);
             buffer_agregar(&actual, bytes, ob);
             verso_con_texto = 1;
+            linea_con_texto = 1;
             continue;
         }
+        int hubo_palabra = actual.largo > 0;
         cerrar_palabra(t, &actual, clausula);
+        if (hubo_palabra) palabras_verso++;
         if (cp == '\n') {
-            if (verso_con_texto) {
-                t->versos++;
+            if (verso_con_texto) t->versos++;
+            if (linea_con_texto) {
                 if (!en_estrofa) { t->estrofas++; en_estrofa = 1; }
             } else if (en_estrofa) {
                 en_estrofa = 0;
             }
             verso_con_texto = 0;
+            linea_con_texto = 0;
+            palabras_verso = 0;
             if (oracion) clausula++;
             oracion = 1;
         } else if (cp == '.' || cp == '!' || cp == '?' || cp == ';' || cp == ':') {
             clausula++;
             oracion = 1;
+            if (palabras_verso >= 12) {
+                if (verso_con_texto) t->versos++;
+                verso_con_texto = 0;
+                palabras_verso = 0;
+            }
         } else if (cp == ',') {
             clausula++;
             oracion = 0;
+            if (palabras_verso >= 18) {
+                if (verso_con_texto) t->versos++;
+                verso_con_texto = 0;
+                palabras_verso = 0;
+            }
         } else if (cp == 0x2014 || cp == 0x2026) {
             clausula++;
         }
     }
     cerrar_palabra(t, &actual, clausula);
-    if (verso_con_texto) { t->versos++; if (!en_estrofa) t->estrofas++; }
+    if (verso_con_texto) t->versos++;
+    if (linea_con_texto && !en_estrofa) t->estrofas++;
     t->clausulas = clausula + 1;
 }
 
@@ -559,10 +577,15 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
                 else if (strcmp(m.categoria, "Sustantivo") == 0) categoria = 2;
                 else if (strcmp(m.categoria, "Adjetivo") == 0) categoria = 3;
                 else if (strcmp(m.categoria, "Adverbio") == 0) categoria = 4;
+                else if (strcmp(m.categoria, "Funcional") == 0) categoria = 5;
                 char base[80];
                 construir_palabra((const unsigned char *)m.lema, strlen(m.lema), base, sizeof base,
                                    lema_pleg, sizeof lema_pleg);
             }
+        }
+        if (categoria == 5) {
+            p->tipo = PAL_VACIA;
+            continue;
         }
         if (strcmp(p->pleg, "es") == 0 || strcmp(p->pleg, "son") == 0 || strcmp(p->pleg, "era") == 0 ||
             strcmp(p->pleg, "fue") == 0 || strcmp(p->pleg, "fueron") == 0 || strcmp(p->pleg, "ser") == 0 ||
@@ -636,7 +659,7 @@ static int buscar_entidad(Mundo *m, const char *pleg) {
 }
 
 static int crear_entidad(Mundo *m, const char *texto, const char *pleg, const Diccionario *dic) {
-    if (m->cantidad_entidades >= MUNDO_MAX_ENTIDADES) return m->cantidad_entidades - 1;
+    if (m->cantidad_entidades >= MUNDO_MAX_ENTIDADES) return -1;
     int idx = m->cantidad_entidades++;
     EntidadMundo *e = &m->entidades[idx];
     memset(e, 0, sizeof *e);
@@ -870,6 +893,7 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
             if (sujeto < 0 && accion != ACC_SER) {
                 sujeto = crear_entidad(m, p->texto, p->pleg, dic);
             }
+            if (accion != ACC_SER && sujeto < 0) continue;
             if (accion == ACC_SER) {
                 int hay_culpable = 0;
                 for (int j = inicio; j < fin; j++) {
