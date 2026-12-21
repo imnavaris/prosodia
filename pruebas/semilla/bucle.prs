@@ -1,17 +1,17 @@
 Nace la nada.
 Guardo en suma.
 Nace el número 1.
-Guardo en i.
+Guardo en vuelta.
 Etiqueta bucle.
 Traigo de suma.
-Traigo de i.
+Traigo de vuelta.
 Sumo.
 Guardo en suma.
-Traigo de i.
+Traigo de vuelta.
 Nace el número 1.
 Sumo.
-Guardo en i.
-Traigo de i.
+Guardo en vuelta.
+Traigo de vuelta.
 Nace el número 11.
 Comparo.
 Si la cima no es cero, salto a bucle.
@@ -22,9 +22,9 @@ Nace el número 48.
 Sumo.
 Copio la cima.
 Nace la nada.
-Guardo el byte.
+Guardo el octeto.
 Nace el número 1.
-Guardo el byte.
+Guardo el octeto.
 Nace el número 2.
 Nace la nada.
 Nace el número 1.

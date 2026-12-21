@@ -35,7 +35,12 @@ enum {
     OP_TRAE_NOMBRE = 21,
     OP_TRAE_BYTE = 22,
     OP_GUARDA_BYTE = 23,
-    OP_SALTA_CERO_ES = 24
+    OP_SALTA_CERO_ES = 24,
+    OP_ESCRIBE_NUM = 25,
+    OP_ESCRIBE_SALTO = 26,
+    OP_LEE_NUM = 27,
+    OP_ESCRIBE_CHAR = 28,
+    OP_LEE_SIGNO = 29
 };
 
 #define NOMBRES_BASE 0x100000u
@@ -225,8 +230,13 @@ static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
     if (igual_str(s + ini, fin - ini, "Traigo de la memoria.")) { emitir(OP_TRAE); return 1; }
     if (igual_str(s + ini, fin - ini, "Guardo en la memoria.")) { emitir(OP_GUARDA); return 1; }
     if (igual_str(s + ini, fin - ini, "Vuelvo.")) { emitir(OP_VUELVE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Traigo el byte.")) { emitir(OP_TRAE_BYTE); return 1; }
-    if (igual_str(s + ini, fin - ini, "Guardo el byte.")) { emitir(OP_GUARDA_BYTE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Traigo el octeto.")) { emitir(OP_TRAE_BYTE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Guardo el octeto.")) { emitir(OP_GUARDA_BYTE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Escribe el número.")) { emitir(OP_ESCRIBE_NUM); return 1; }
+    if (igual_str(s + ini, fin - ini, "Escribe el salto.")) { emitir(OP_ESCRIBE_SALTO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Escribe la letra.")) { emitir(OP_ESCRIBE_CHAR); return 1; }
+    if (igual_str(s + ini, fin - ini, "Leo un número.")) { emitir(OP_LEE_NUM); return 1; }
+    if (igual_str(s + ini, fin - ini, "Leo un signo.")) { emitir(OP_LEE_SIGNO); return 1; }
     if (fin - ini > (u32)(sizeof("Guardo en ") - 1 + 1) && igual(s + ini, (const u8 *)"Guardo en ", sizeof("Guardo en ") - 1)) {
         if (s[fin - 1] != '.') return 0;
         emitir(OP_GUARDA_NOMBRE);
@@ -363,10 +373,96 @@ static void memoria_escribir(u64 dir, u64 v) {
     for (k = 0; k < 8; k++) ((u8 *)memoria)[dir + k] = (u8)((v >> (8 * k)) & 255);
 }
 
+static u8 buf_ent[65536];
+static u32 pos_ent;
+static u32 len_ent;
+static int empuje_ent = -1;
+
+static int ent_siguiente(void) {
+    if (empuje_ent >= 0) {
+        int c = empuje_ent;
+        empuje_ent = -1;
+        return c;
+    }
+    if (pos_ent >= len_ent) {
+        i64 r = sys3(0, 0, (i64)buf_ent, sizeof(buf_ent));
+        if (r <= 0) {
+            pos_ent = 0;
+            len_ent = 0;
+            return -1;
+        }
+        len_ent = (u32)r;
+        pos_ent = 0;
+    }
+    return buf_ent[pos_ent++];
+}
+
+static int espacio(int c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+static int leer_num_vm(u64 *out) {
+    int c;
+    int signo = 1;
+    u64 v = 0;
+    int hay = 0;
+    do {
+        c = ent_siguiente();
+        if (c < 0) return 1;
+    } while (espacio(c));
+    if (c == '-') {
+        signo = -1;
+        c = ent_siguiente();
+        if (c < 0) return 1;
+    }
+    while (c >= '0' && c <= '9') {
+        v = v * 10 + (u64)(c - '0');
+        hay = 1;
+        c = ent_siguiente();
+    }
+    if (c >= 0) empuje_ent = c;
+    if (!hay) {
+        *out = 0;
+        return 0;
+    }
+    *out = signo > 0 ? v : 0 - v;
+    return 0;
+}
+
+static int leer_signo_vm(u64 *out) {
+    int c;
+    do {
+        c = ent_siguiente();
+        if (c < 0) return 1;
+    } while (espacio(c));
+    *out = (u64)c;
+    return 0;
+}
+
+static void escribir_num_vm(u64 v) {
+    u8 inv[32];
+    u8 sal[34];
+    int n = 0;
+    int k = 0;
+    i64 x = (i64)v;
+    if (x < 0) {
+        sal[k++] = '-';
+        x = -x;
+    }
+    if (x == 0) inv[n++] = '0';
+    while (x > 0) {
+        inv[n++] = (u8)('0' + (x % 10));
+        x /= 10;
+    }
+    while (n > 0) sal[k++] = inv[--n];
+    sys3(1, 1, (i64)sal, k);
+}
+
 static int ejecutar(const u8 *bc, u32 n) {
     u64 sp = 0;
     u32 pc = 0;
     u32 pasos = 0;
+    u32 profundidad = 0;
     while (pc < n) {
         u8 op = bc[pc++];
         u64 a, b, r;
@@ -427,11 +523,17 @@ static int ejecutar(const u8 *bc, u32 n) {
                 if (pc + 4 > n) return 0;
                 dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
                 pc += 4;
+                if (profundidad >= 4096) {
+                    push(&sp, 0);
+                    break;
+                }
                 push(&sp, (u64)pc);
+                profundidad++;
                 pc = dir;
                 break;
             case OP_VUELVE:
                 a = pop(&sp);
+                if (profundidad > 0) profundidad--;
                 pc = (u32)a;
                 break;
             case OP_SISTEMA:
@@ -441,6 +543,7 @@ static int ejecutar(const u8 *bc, u32 n) {
                 r = 0;
                 { u64 x = pop(&sp); u64 y = pop(&sp);
                   if ((b == 0 || b == 1 || b == 2 || b == 257) && x < MAX_MEMORIA) x += (u64)memoria;
+                  if ((b == 2 || b == 257) && a < MAX_MEMORIA) a += (u64)memoria;
                   r = (u64)sys3((i64)b, (i64)a, (i64)x, (i64)y); }
                 push(&sp, r);
                 break;
@@ -472,6 +575,27 @@ static int ejecutar(const u8 *bc, u32 n) {
                 pc += 4;
                 a = pop(&sp);
                 if (a == 0) pc = dir;
+                break;
+            case OP_ESCRIBE_NUM:
+                a = pop(&sp);
+                escribir_num_vm(a);
+                break;
+            case OP_ESCRIBE_SALTO:
+                { u8 nl = '\n'; sys3(1, 1, (i64)&nl, 1); }
+                break;
+            case OP_ESCRIBE_CHAR:
+                a = pop(&sp);
+                { u8 ch = (u8)(a & 255); sys3(1, 1, (i64)&ch, 1); }
+                break;
+            case OP_LEE_NUM:
+                a = 0;
+                if (leer_num_vm(&a)) return 1;
+                push(&sp, a);
+                break;
+            case OP_LEE_SIGNO:
+                a = 0;
+                if (leer_signo_vm(&a)) return 1;
+                push(&sp, a);
                 break;
             case OP_FIN: return 1;
             default: return 0;
