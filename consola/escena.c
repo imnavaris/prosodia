@@ -248,6 +248,7 @@ static void preparar_estado(const Mundo *m, const ReglaE *regs, int nregs, doubl
         }
         s->x = limitar(s->x, 0.04, 0.96);
         s->y = limitar(s->y, 0.08, 0.94);
+        s->tam = limitar(s->tam, 0.05, 3.0);
         s->progreso = prog;
     }
 }
@@ -256,10 +257,12 @@ static void dibujar_entidad(unsigned char *fb, const EntidadMundo *e, const Esta
                             const ReglaE *regs, int nregs, double t, double alpha) {
     (void)regs;
     (void)nregs;
+    if (!isfinite(s->x) || !isfinite(s->y) || !isfinite(s->tam) || !isfinite(s->luz) ||
+        !isfinite(s->vida) || !isfinite(s->fase) || s->tam <= 0) return;
     double r = s->color[0], g = s->color[1], b = s->color[2];
-    double cx = s->x * ANCHO;
-    double cy = s->y * ALTO;
-    double tam = s->tam * ALTO;
+    double cx = limitar(s->x * ANCHO, -ANCHO, ANCHO * 2.0);
+    double cy = limitar(s->y * ALTO, -ALTO, ALTO * 2.0);
+    double tam = limitar(s->tam * ALTO, 1.0, (double)ALTO * 4.0);
     double vida = limitar(s->vida * alpha, 0, 1);
     if (vida <= 0.01) return;
     switch (e->forma) {

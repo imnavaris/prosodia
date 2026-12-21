@@ -420,6 +420,22 @@ static void probar_mundo(void) {
            "Poema largo truncado");
     buffer_liberar(&largo_poema);
     exigir(escena_cuadro(&m, 0, (unsigned char[192 * 108 * 3]){0}) == 0, "Cuadro directo falló");
+    Buffer extremo = {0};
+    buffer_agregar(&extremo, "La torre es ", 12);
+    for (int i = 0; i < 200; i++) buffer_agregar(&extremo, "grande ", 7);
+    buffer_agregar(&extremo, "\n", 1);
+    Mundo mx;
+    exigir(analizar_mundo(extremo.datos, extremo.largo, &dic, &mx, &d) == 0, "Poema extremo inválido");
+    exigir(mx.cantidad_entidades > 0 && mx.entidades[0].tam <= 3.0 && mx.entidades[0].tam >= 0.05,
+           "Tamaño de entidad sin tope");
+    ResultadoMundo rx;
+    exigir(ejecutar_mundo(&mx, NULL, "", 0, &rx) == 0, "Escena extrema falló");
+    Buffer sx = {0};
+    exigir(serializar_mundo(&mx, &sx) == 0, "Serialización extrema falló");
+    Mundo mxd;
+    exigir(deserializar_mundo(sx.datos, sx.largo, &mxd) == 0, "Plan extremo rechazado");
+    buffer_liberar(&sx);
+    buffer_liberar(&extremo);
     liberar_diccionario(&dic);
     printf("Mundo poético: Benedetti, entradas raras, plan corrupto y ejemplo C deterministas.\n");
     fflush(stdout);
@@ -449,6 +465,34 @@ static int lanzar_ejecutable(const char *ruta, char *const argv[], const char *s
     }
     if (WIFEXITED(estado)) return WEXITSTATUS(estado);
     return 128 + WTERMSIG(estado);
+}
+
+static void probar_proceso(void) {
+    char ruta[] = "/tmp/prosodia-proceso-XXXXXX";
+    int fd = mkstemp(ruta);
+    exigir(fd >= 0, "No se pudo crear script temporal");
+    const char script[] =
+        "#!/bin/sh\n"
+        "dd if=/dev/zero bs=1024 count=200 2>/dev/null\n"
+        "dd if=/dev/zero bs=1024 count=200 >&2 2>/dev/null\n"
+        "exit 0\n";
+    size_t largo = sizeof script - 1, escrito = 0;
+    while (escrito < largo) {
+        ssize_t n = write(fd, script + escrito, largo - escrito);
+        if (n <= 0) fallo("No se pudo escribir script temporal");
+        escrito += (size_t)n;
+    }
+    exigir(fchmod(fd, 0700) == 0, "No se pudo marcar script temporal");
+    close(fd);
+    Buffer out = {0}, err = {0};
+    int estado = 0;
+    exigir(ejecutar_proceso(ruta, NULL, 0, &out, &err, &estado) == 0 && estado == 0,
+           "Proceso concurrente falló");
+    exigir(out.largo >= 200 * 1024 && err.largo >= 200 * 1024,
+           "Proceso concurrente perdió salida o error");
+    unlink(ruta);
+    buffer_liberar(&out);
+    buffer_liberar(&err);
 }
 
 static void probar_autonomo(void) {
@@ -542,6 +586,7 @@ int main(void) {
     if (cargar_vocabulario(".", &v)) fallo("No se pudo cargar el vocabulario");
     probar_lexico();
     probar_mundo();
+    probar_proceso();
     probar_autonomo();
     probar_casos("validos", 1, &v);
     probar_casos("invalidos", 0, &v);

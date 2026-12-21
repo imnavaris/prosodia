@@ -720,6 +720,8 @@ static void aplicar_modificador(EntidadMundo *e, const char *p) {
     } else if (strcmp(p, "alto") == 0 || strcmp(p, "alta") == 0) {
         e->tam *= 1.22;
     }
+    if (e->tam < 0.05) e->tam = 0.05;
+    if (e->tam > 3.0) e->tam = 3.0;
 }
 
 static void registrar_regla(Mundo *m, int accion, int entidad, int objetivo, int causa_de,
@@ -755,7 +757,7 @@ static int accion_invertible(int accion) {
 }
 
 static void construir_hash(Mundo *m, Buffer *salida) {
-    char linea[256];
+    char linea[512];
     snprintf(linea, sizeof linea, "MUNDO1\nentidades=%d\nreglas=%d\nversos=%d\nestrofas=%d\npalabras=%d\nsilabas=%d\n",
              m->cantidad_entidades, m->cantidad_reglas, m->versos, m->estrofas, m->palabras, m->silabas);
     buffer_agregar(salida, linea, strlen(linea));
@@ -816,14 +818,13 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
     int ultimo_sujeto = -1;
     int ultima_regla = -1;
     int regla_por_clausula = 0;
+    int cursor_clausula = 0;
     for (int c = 0; c < t.clausulas; c++) {
-        int inicio = -1, fin = -1;
-        for (int i = 0; i < t.cantidad; i++) {
-            if (t.datos[i].clausula != c) continue;
-            if (inicio < 0) inicio = i;
-            fin = i + 1;
-        }
-        if (inicio < 0) continue;
+        while (cursor_clausula < t.cantidad && t.datos[cursor_clausula].clausula < c) cursor_clausula++;
+        int inicio = cursor_clausula;
+        while (cursor_clausula < t.cantidad && t.datos[cursor_clausula].clausula == c) cursor_clausula++;
+        int fin = cursor_clausula;
+        if (inicio >= fin) continue;
         int negacion = 0;
         double velocidad = 1.0, extension = 1.0, fuerza_mod = 1.0;
         for (int i = inicio; i < fin; i++) {

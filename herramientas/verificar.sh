@@ -12,7 +12,8 @@ limpiar() {
   [ -n "$asan_repro" ] && rm -f "$asan_repro"
   rm -rf -- "${tmp:?}"
 }
-trap limpiar EXIT INT TERM
+trap limpiar EXIT
+trap 'limpiar; exit 130' INT TERM
 printf '== construcción ==\n'
 ./construir
 printf '== pruebas ==\n'

@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -714,8 +715,14 @@ int ejecutar_proceso(const char *programa, const unsigned char *entrada, size_t 
         return -1;
     }
     int tuberia_salida[2], tuberia_error[2];
-    if (pipe(tuberia_salida) || pipe(tuberia_error)) {
+    if (pipe(tuberia_salida)) {
         close(fd);
+        return -1;
+    }
+    if (pipe(tuberia_error)) {
+        close(fd);
+        close(tuberia_salida[0]);
+        close(tuberia_salida[1]);
         return -1;
     }
     pid_t pid = fork();
@@ -738,33 +745,47 @@ int ejecutar_proceso(const char *programa, const unsigned char *entrada, size_t 
     close(fd);
     close(tuberia_salida[1]);
     close(tuberia_error[1]);
+    struct pollfd vigilados[2];
+    vigilados[0].fd = tuberia_salida[0];
+    vigilados[0].events = POLLIN;
+    vigilados[0].revents = 0;
+    vigilados[1].fd = tuberia_error[0];
+    vigilados[1].events = POLLIN;
+    vigilados[1].revents = 0;
+    int abiertos = 2;
+    int fallo_memoria = 0;
     unsigned char trozo[8192];
-    for (;;) {
-        ssize_t n = read(tuberia_salida[0], trozo, sizeof trozo);
-        if (n < 0) {
+    while (abiertos > 0) {
+        int listos = poll(vigilados, 2, -1);
+        if (listos < 0) {
             if (errno == EINTR) continue;
             break;
         }
-        if (!n) break;
-        if (salida && buffer_agregar(salida, trozo, (size_t)n)) break;
-    }
-    for (;;) {
-        ssize_t n = read(tuberia_error[0], trozo, sizeof trozo);
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            break;
+        for (int k = 0; k < 2; k++) {
+            if (vigilados[k].fd < 0 || !(vigilados[k].revents & (POLLIN | POLLHUP | POLLERR))) continue;
+            ssize_t n = read(vigilados[k].fd, trozo, sizeof trozo);
+            if (n > 0) {
+                Buffer *destino = k == 0 ? salida : error;
+                if (destino && buffer_agregar(destino, trozo, (size_t)n)) fallo_memoria = 1;
+            } else if (n == 0) {
+                close(vigilados[k].fd);
+                vigilados[k].fd = -1;
+                abiertos--;
+            } else if (errno != EINTR) {
+                close(vigilados[k].fd);
+                vigilados[k].fd = -1;
+                abiertos--;
+            }
         }
-        if (!n) break;
-        if (error && buffer_agregar(error, trozo, (size_t)n)) break;
     }
-    close(tuberia_salida[0]);
-    close(tuberia_error[0]);
+    for (int k = 0; k < 2; k++) if (vigilados[k].fd >= 0) close(vigilados[k].fd);
     int estado = 0;
+    int espera_fallo = 0;
     while (waitpid(pid, &estado, 0) < 0) {
-        if (errno != EINTR) break;
+        if (errno != EINTR) { espera_fallo = 1; break; }
     }
-    if (estado_salida) *estado_salida = WIFEXITED(estado) ? WEXITSTATUS(estado) : 128 + WTERMSIG(estado);
-    return 0;
+    if (estado_salida) *estado_salida = espera_fallo ? 1 : (WIFEXITED(estado) ? WEXITSTATUS(estado) : 128 + WTERMSIG(estado));
+    return (fallo_memoria || espera_fallo) ? -1 : 0;
 }
 
 int traducir_nativo(const unsigned char *fuente, size_t largo, const char *raiz, Buffer *salida, Diagnostico *d) {

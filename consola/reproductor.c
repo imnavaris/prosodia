@@ -273,7 +273,7 @@ int main(int argc, char **argv) {
 #ifdef USAR_SDL
     const char *disp = getenv("DISPLAY");
     const char *way = getenv("WAYLAND_DISPLAY");
-    if (disp || way) return ejecutar_ventana(&m, 0, 0);
+    if ((disp && disp[0]) || (way && way[0])) return ejecutar_ventana(&m, 0, 0);
 #endif
     return ejecutar_offline(&m, "salida");
 }

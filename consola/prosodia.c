@@ -15,8 +15,12 @@
 #define PROSODIA_VERSION "1.0.0"
 
 static void obtener_raiz(char *destino, size_t largo) {
+    if (largo < 2) {
+        if (largo) destino[0] = 0;
+        return;
+    }
     ssize_t n = readlink("/proc/self/exe", destino, largo - 1);
-    if (n <= 0 || (size_t)n >= largo) {
+    if (n <= 0 || (size_t)n >= largo - 1) {
         strcpy(destino, ".");
         return;
     }
@@ -339,7 +343,13 @@ int main(int argc, char **argv) {
                 return 1;
             }
         } else {
-            fwrite(poema.datos, 1, poema.largo, stdout);
+            if (fwrite(poema.datos, 1, poema.largo, stdout) != poema.largo || ferror(stdout) || fflush(stdout) != 0) {
+                fprintf(stderr, "No se pudo escribir el poema en la salida estándar.\n");
+                buffer_liberar(&poema);
+                buffer_liberar(&datos);
+                liberar_vocabulario(&vocabulario);
+                return 1;
+            }
         }
         buffer_liberar(&poema);
         buffer_liberar(&datos);
@@ -379,8 +389,8 @@ int main(int argc, char **argv) {
                 printf("Huella Prosodia (%zu octetos): ", huella.largo);
                 for (size_t i = 0; i < huella.largo && i < 64; i++) printf("%02x", huella.datos[i]);
                 printf("\n");
-                buffer_liberar(&huella);
             }
+            buffer_liberar(&huella);
         } else if (strcmp(orden, "ejecutar") == 0) {
             const char *carpeta = valor_salida ? valor_salida : "salida";
             char nombre[200];
@@ -398,10 +408,17 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(orden, "determinismo") == 0) {
             ResultadoMundo base;
-            if (ejecutar_mundo(&mundo, NULL, "", 0, &base)) salida = 1;
+            if (ejecutar_mundo(&mundo, NULL, "", 0, &base)) {
+                fprintf(stderr, "No se pudo ejecutar la escena del poema.\n");
+                salida = 1;
+            }
             for (int i = 1; salida == 0 && i < corridas; i++) {
                 ResultadoMundo r;
-                if (ejecutar_mundo(&mundo, NULL, "", 0, &r)) { salida = 1; break; }
+                if (ejecutar_mundo(&mundo, NULL, "", 0, &r)) {
+                    fprintf(stderr, "No se pudo ejecutar la escena del poema.\n");
+                    salida = 1;
+                    break;
+                }
                 if (strcmp(r.hash_cuadros, base.hash_cuadros) != 0 || strcmp(r.hash_audio, base.hash_audio) != 0) {
                     fprintf(stderr, "Divergencia en la escena del poema.\n");
                     salida = 1;
@@ -413,8 +430,10 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(orden, "medir") == 0) {
             ResultadoMundo r;
-            if (ejecutar_mundo(&mundo, NULL, "", 0, &r)) salida = 1;
-            else printf("Lectura y escena en nanosegundos: %lld\n", ahora_ns() - inicio);
+            if (ejecutar_mundo(&mundo, NULL, "", 0, &r)) {
+                fprintf(stderr, "No se pudo ejecutar la escena del poema.\n");
+                salida = 1;
+            } else printf("Lectura y escena en nanosegundos: %lld\n", ahora_ns() - inicio);
         } else if (strcmp(orden, "compilar") == 0) {
             if (wasm) {
                 fprintf(stderr, "El destino wasm solo cubre el núcleo canónico.\n");
@@ -430,7 +449,10 @@ int main(int argc, char **argv) {
                 } else if (mundo_score) {
                     Buffer desc = {0};
                     describir_mundo(&mundo, &desc);
-                    if (escribir_archivo_atomico(destino, desc.datos, desc.largo, 0644)) salida = 1;
+                    if (escribir_archivo_atomico(destino, desc.datos, desc.largo, 0644)) {
+                        fprintf(stderr, "No se pudo escribir la partitura del poema.\n");
+                        salida = 1;
+                    }
                     buffer_liberar(&desc);
                 } else {
                     salida = empaquetar_nativo(raiz, &mundo, destino);
@@ -441,6 +463,12 @@ int main(int argc, char **argv) {
         buffer_liberar(&datos);
         liberar_vocabulario(&vocabulario);
         return salida;
+    }
+    if (strcmp(orden, "analizar") == 0 || strcmp(orden, "huella") == 0) {
+        fprintf(stderr, "Comando disponible solo para poemas libres.\n");
+        buffer_liberar(&datos);
+        liberar_vocabulario(&vocabulario);
+        return 1;
     }
     Buffer binario = {0};
     Diagnostico d;
@@ -501,8 +529,12 @@ int main(int argc, char **argv) {
             salida = 1;
         }
     } else if (strcmp(orden, "ejecutar") == 0) {
+        const char *tmpdir = getenv("TMPDIR");
+        if (!tmpdir || !tmpdir[0] || strlen(tmpdir) + 32 >= PATH_MAX) tmpdir = "/tmp";
         char plantilla[PATH_MAX];
-        snprintf(plantilla, sizeof plantilla, "%s/binarios/.prosodia-ejecutar-XXXXXX", raiz);
+        size_t lt = strlen(tmpdir);
+        memcpy(plantilla, tmpdir, lt);
+        snprintf(plantilla + lt, sizeof plantilla - lt, "/.prosodia-ejecutar-XXXXXX");
         int fd = mkstemp(plantilla);
         if (fd < 0) {
             fprintf(stderr, "No se pudo acceder a la fuente, al compilador o al destino. Revisá los permisos y ejecutá ./construir.\n");
