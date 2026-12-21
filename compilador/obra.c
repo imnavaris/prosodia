@@ -284,6 +284,49 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     { int rc=guardar(e,salida); int n=0; for(i=0;i<e->opn;i++) if(!e->ops[i].pausa) n++; free(e->ops); free(e->p); free(e->px); return rc==0?n:-1; }
 }
 
+int obra_generar_desde_ir(const unsigned char *ir,size_t n,const char *salida,int tick,int an,int al,uint32_t semilla){
+    /* formato: u32 count + registros (8 bytes + palabra) */
+    E e; uint32_t count,i; size_t off=4;
+    if(!ir || n<4 || !salida) return -1;
+    count=(uint32_t)ir[0] | ((uint32_t)ir[1]<<8) | ((uint32_t)ir[2]<<16) | ((uint32_t)ir[3]<<24);
+    memset(&e,0,sizeof(e));
+    if(an<128) an=128;
+    if(an>1600) an=1600;
+    if(al<96) al=96;
+    if(al>1200) al=1200;
+    e.an=an; e.al=al; e.tick=tick; e.cx=an/2.0f; e.cy=al/2.0f; e.z=1.0f;
+    e.opcap=(int)count+8; if(e.opcap<2048) e.opcap=2048; e.pcap=6000;
+    e.ops=(Op*)calloc((size_t)e.opcap,sizeof(Op)); e.p=(P*)calloc((size_t)e.pcap,sizeof(P)); e.px=(unsigned char*)calloc((size_t)an*(size_t)al*3,1);
+    if(!e.ops||!e.p||!e.px){ free(e.ops); free(e.p); free(e.px); return -1; }
+    e.base=2166136261u;
+    for(i=0;i<count && off+8<=n;i++){
+        unsigned char dom=ir[off],cla=ir[off+1],num=ir[off+2],inten=ir[off+3],pausa=ir[off+4],ln=ir[off+5];
+        off+=8; if(off+ln>n) break;
+        if(e.opn<e.opcap){
+            Op *o=&e.ops[e.opn++]; memset(o,0,sizeof(*o)); o->r.dominio=(dominio_poetico)dom; o->r.clase=(clase_palabra)cla; o->r.numero=(numero_palabra)num; o->r.intensidad=(int)inten; o->pausa=pausa;
+            if(ln){ size_t j; for(j=0;j<ln && j+1<sizeof(o->w);j++) o->w[j]=(char)ir[off+j]; o->w[j]=0; }
+        }
+        if(!pausa && dom<16) e.dom[dom]++;
+        off+=ln;
+    }
+    for(i=0;i<(uint32_t)e.opn;i++){ e.base^=(uint32_t)(unsigned char)e.ops[i].w[0]*((uint32_t)i+1); e.base*=16777619u; }
+    { uint32_t corrida = semilla ? (semilla ^ (uint32_t)tick*1013u) : ((uint32_t)tick*1013u ^ (e.base*2654435761u));
+      e.s = e.base ^ (corrida & 0xffu);
+      e.l += ((float)(corrida & 0x1f) - 16.0f) * 0.002f;
+      e.o += ((float)((corrida >> 8) & 0x1f) - 16.0f) * 0.002f;
+    }
+    e.ox = sinf((float)tick*0.05f)*8.0f; e.oy = cosf((float)tick*0.035f)*5.0f;
+    elegir_topes(&e); fondo(&e);
+    for(i=0;i<(uint32_t)e.opn;i++){
+        if(e.ops[i].pausa){ int pasos=e.ops[i].pausa==3?8:(e.ops[i].pausa==2?5:2); for(int k=0;k<pasos;k++){ paso(&e); dib(&e);} continue; }
+        aplicar_estilo(&e,e.ops[i].w); mutar_estado(&e,e.ops[i].r,e.ops[i].w); escena(&e,e.ops[i].r,e.ops[i].w,(int)i);
+        for(int k=0;k<3+((int)i%2);k++){ paso(&e); dib(&e); }
+    }
+    e.ox = sinf((float)tick*0.05f)*(8.0f+e.es.energia*10.0f); e.oy = cosf((float)tick*0.035f)*(5.0f+e.es.energia*8.0f); e.v += (float)(tick%30)*0.01f*e.es.energia;
+    for(int k=0;k<24+((tick*3)%36);k++){ paso(&e); dib(&e); }
+    post(&e);
+    { int rc=guardar(&e,salida); int np=0; for(i=0;i<(uint32_t)e.opn;i++) if(!e.ops[i].pausa) np++; free(e.ops); free(e.p); free(e.px); return rc==0?np:-1; }
+}
 int obra_generar_desde_texto_tick_tamano_semilla(const char *texto,const char *salida,int tick,int an,int al,uint32_t semilla){ E e; if(!texto||!salida) return -1; return generar(&e,texto,salida,tick,an,al,semilla); }
 int obra_generar_desde_texto_tick_tamano(const char *texto,const char *salida,int tick,int an,int al){ return obra_generar_desde_texto_tick_tamano_semilla(texto,salida,tick,an,al,0); }
 int obra_generar_desde_texto_tick(const char *texto,const char *salida,int tick){ return obra_generar_desde_texto_tick_tamano(texto,salida,tick,768,512); }

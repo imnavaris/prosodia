@@ -2,10 +2,16 @@
 set -eu
 tsv="$1"
 out="$2"
-awk -F'\t' 'NR==1{next} NF>=4 && ($1=="palabra" || $1=="raiz") {
+awk -F'\t' 'NR==1{
+  if($1!="tipo" || $2!="patron" || $3!="dominio" || $4!="intensidad" || $5!="rasgo"){ print "cabecera TSV invalida" > "/dev/stderr"; exit 1 }
+  next
+}
+NF<5 { print "fila incompleta: " NR > "/dev/stderr"; exit 1 }
+($1!="tipo") {
   pat=$2; dom=$3; inten=$4;
   gsub(/"/,"",pat);
-  if(pat=="" || dom=="") next;
+  if(pat=="" || dom==""){ print "campo vacio: " NR > "/dev/stderr"; exit 1 }
+  if(dom=="-" || dom=="_") next;
   d="0";
   if(dom=="agua") d="1";
   else if(dom=="fuego") d="2";
@@ -21,7 +27,10 @@ awk -F'\t' 'NR==1{next} NF>=4 && ($1=="palabra" || $1=="raiz") {
   else if(dom=="forma") d="12";
   else if(dom=="vida") d="13";
   else if(dom=="muerte") d="14";
-  else { print "dominio invalido: " dom > "/dev/stderr"; exit 1 }
-  if(inten+0 < 0) inten=0;
+  else { print "dominio invalido: " dom " linea " NR > "/dev/stderr"; exit 1 }
+  if(inten !~ /^-?[0-9]+$/){ print "intensidad invalida: " inten " linea " NR > "/dev/stderr"; exit 1 }
   print length(pat) "\t{\""pat"\","d","inten"},"
-}' "$tsv" | sort -t'	' -k1,1rn -k2,2 | cut -f2- > "$out"
+  next
+}
+# tipo desconocido: ignorar
+' "$tsv" | sort -t'	' -k1,1rn -k2,2 | cut -f2- > "$out"
