@@ -59,6 +59,6 @@ NF!=6 { print "fila incompleta: " NR > "/dev/stderr"; exit 1 }
   else if(ef=="ciclo") e="13";
   else if(ef=="-") e="0";
   else { print "efecto invalido: " ef " linea " NR > "/dev/stderr"; exit 1 }
-  print length(pat) "\t{\"" pat "\"," d "," inten "," c "," e "},"
+  print length(pat) "\t{\"" pat "\"," d "," inten "," c "," e "," (($1=="raiz")?1:0) "},"
 }
 ' "$tsv" | sort -t'	' -k1,1rn -k2,2 | cut -f2- > "$out"

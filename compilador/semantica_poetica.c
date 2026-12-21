@@ -3,7 +3,7 @@
 #include <string.h>
 #include "semantica.h"
 
-typedef struct { const char *p; unsigned char d,i,c,ef; } R;
+typedef struct { const char *p; unsigned char d,i,c,ef,pf; } R;
 static const R T[]={
 #include "tabla_semantica.h"
 };
@@ -55,23 +55,23 @@ rasgos_poeticos clasificar_palabra(const char *palabra){
     for(size_t i=0;i<sizeof(T)/sizeof(T[0]);i++){
         if(!T[i].p[0]) continue;
         if(!strcmp(p,T[i].p)){ best=&T[i]; break; }
-        if(!T[i].d) continue;
+        if(!T[i].d || !T[i].pf) continue;
         size_t n=strlen(T[i].p);
         if(n>m && n<strlen(p) && !strncmp(p,T[i].p,n)){ m=n; best=&T[i]; }
     }
-    if(best){
-        r.dominio=(dominio_poetico)best->d; r.intensidad+=best->i; r.clase=(clase_palabra)best->c; r.efecto=best->ef;
-    } else {
+    unsigned char fd=0,fc=0,fe=0; int fi=0;
+    if(best){ fd=best->d; fi=best->i; fc=best->c; fe=best->ef; }
+    if(!best || fc==CLASE_NINGUNA || fc==CLASE_OTRO){
+        const R *mo=NULL; size_t mm=0;
         for(size_t i=0;i<sizeof(T)/sizeof(T[0]);i++){
             if(T[i].d || !T[i].p[0]) continue;
+            if(!T[i].c && !T[i].i && !T[i].ef) continue;
             size_t n=strlen(T[i].p), a=strlen(p);
-            if(a>=n && !strcmp(p+a-n,T[i].p)){
-                if(T[i].c) r.clase=(clase_palabra)T[i].c;
-                r.intensidad+=T[i].i;
-                if(T[i].ef) r.efecto=T[i].ef;
-            }
+            if(a>=n && n>mm && !strcmp(p+a-n,T[i].p)){ mm=n; mo=&T[i]; }
         }
+        if(mo){ if(mo->c) fc=mo->c; fi+=mo->i; if(mo->ef) fe=mo->ef; }
     }
+    r.dominio=(dominio_poetico)fd; r.intensidad+=fi; r.clase=(clase_palabra)fc; r.efecto=fe;
     if(r.clase==CLASE_VERBO && r.intensidad<1) r.intensidad=1;
     if(r.numero==NUMERO_PLURAL) r.intensidad++;
     if(r.intensidad<0) r.intensidad=0;

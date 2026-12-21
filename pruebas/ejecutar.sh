@@ -36,6 +36,10 @@ rm -f /tmp/prosodia-esperado-$$
 ./pruebas/aplicaciones/filosofia.sh
 ./pruebas/aplicaciones/ingles.sh
 ./pruebas/aplicaciones/composicion.sh
+./pruebas/aplicaciones/morfologia.sh
+./pruebas/aplicaciones/determinismo.sh
+./pruebas/aplicaciones/png.sh
+./pruebas/aplicaciones/cache.sh
 
 ./prosodia ejecutar ejemplos/poema.prs -o /tmp/prosodia-det-$$.ppm
 test -s /tmp/prosodia-det-$$.ppm
