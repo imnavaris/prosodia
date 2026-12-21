@@ -5,12 +5,7 @@
 #include <stdint.h>
 #include <math.h>
 #include "texto.h"
-
-typedef enum { DOMINIO_NINGUNO=0,DOMINIO_AGUA,DOMINIO_FUEGO,DOMINIO_AIRE,DOMINIO_TIERRA,DOMINIO_LUZ,DOMINIO_SOMBRA,DOMINIO_CUERPO,DOMINIO_EMOCION,DOMINIO_MOVIMIENTO,DOMINIO_TIEMPO,DOMINIO_SONIDO,DOMINIO_FORMA,DOMINIO_VIDA,DOMINIO_MUERTE } dominio_poetico;
-typedef enum { CLASE_NINGUNA=0,CLASE_SUSTANTIVO,CLASE_VERBO,CLASE_ADJETIVO,CLASE_ADVERBIO,CLASE_OTRO } clase_palabra;
-typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabra;
-typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; } rasgos_poeticos;
-rasgos_poeticos clasificar_palabra(const char *palabra);
+#include "semantica.h"
 
 typedef struct { float x,y,vx,vy,r,vida; unsigned char cr,cg,cb,forma; dominio_poetico d; } P;
 typedef struct { float energia,calma,caos,niebla,tinta; unsigned char modo; } Estilo;
@@ -306,7 +301,7 @@ int obra_ir_desde_texto(const char *texto,unsigned char *buf,size_t cap){
     buf[0]=(unsigned char)n; buf[1]=(unsigned char)(n>>8); buf[2]=(unsigned char)(n>>16); buf[3]=(unsigned char)(n>>24);
     p=texto;
     while(*p){ unsigned char c=(unsigned char)*p; if(prosodia_es_letra(c)){ const char*ini=p; char w[128]; while(*p && prosodia_es_letra((unsigned char)*p)) p++; prosodia_copiar_palabra(ini,(size_t)(p-ini),w,sizeof(w)); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); size_t ln; if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)) continue;
-          ln=strlen(w); if(ln>63) ln=63; if(off+8+ln>cap) return -1; buf[off++]=(unsigned char)r.dominio; buf[off++]=(unsigned char)r.clase; buf[off++]=(unsigned char)r.numero; buf[off++]=(unsigned char)r.intensidad; buf[off++]=0; buf[off++]=(unsigned char)ln; buf[off++]=0; buf[off++]=0; memcpy(buf+off,w,ln); off+=ln; } continue; }
+          ln=strlen(w); if(ln>63) ln=63; if(off+8+ln>cap) return -1; buf[off++]=(unsigned char)r.dominio; buf[off++]=(unsigned char)r.clase; buf[off++]=(unsigned char)r.numero; buf[off++]=(unsigned char)r.intensidad; buf[off++]=0; buf[off++]=(unsigned char)ln; buf[off++]=r.efecto; buf[off++]=0; memcpy(buf+off,w,ln); off+=ln; } continue; }
         if(c=='\n'||c=='.'||c==';'||c==':'||c==','){ if(off+8>cap) return -1; buf[off++]=0;buf[off++]=0;buf[off++]=0;buf[off++]=0; buf[off++]=(c=='\n')?3:((c=='.'||c==';'||c==':')?2:1); buf[off++]=0;buf[off++]=0;buf[off++]=0; }
         p++; }
     return (int)off;
@@ -328,10 +323,10 @@ int obra_generar_desde_ir(const unsigned char *ir,size_t n,const char *salida,in
     if(!e.ops||!e.p||!e.px){ free(e.ops); free(e.p); free(e.px); return -1; }
     e.base=2166136261u;
     for(i=0;i<count && off+8<=n;i++){
-        unsigned char dom=ir[off],cla=ir[off+1],num=ir[off+2],inten=ir[off+3],pausa=ir[off+4],ln=ir[off+5];
+        unsigned char dom=ir[off],cla=ir[off+1],num=ir[off+2],inten=ir[off+3],pausa=ir[off+4],ln=ir[off+5],ef=ir[off+6];
         off+=8; if(off+ln>n) break;
         if(e.opn<e.opcap){
-            Op *o=&e.ops[e.opn++]; memset(o,0,sizeof(*o)); o->r.dominio=(dominio_poetico)dom; o->r.clase=(clase_palabra)cla; o->r.numero=(numero_palabra)num; o->r.intensidad=(int)inten; o->pausa=pausa;
+            Op *o=&e.ops[e.opn++]; memset(o,0,sizeof(*o)); o->r.dominio=(dominio_poetico)dom; o->r.clase=(clase_palabra)cla; o->r.numero=(numero_palabra)num; o->r.intensidad=(int)inten; o->r.efecto=ef; o->pausa=pausa;
             if(ln){ size_t j; for(j=0;j<ln && j+1<sizeof(o->w);j++) o->w[j]=(char)ir[off+j]; o->w[j]=0; }
         }
         if(!pausa && dom<16) e.dom[dom]++;

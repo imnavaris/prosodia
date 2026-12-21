@@ -1,286 +1,351 @@
-tipo	patron	dominio	intensidad	rasgo
-palabra	agua	agua	2	sustantivo
-palabra	mar	agua	3	sustantivo
-palabra	ola	agua	2	sustantivo
-palabra	marea	agua	2	sustantivo
-palabra	río	agua	2	sustantivo
-palabra	rio	agua	2	sustantivo
-palabra	lluvia	agua	2	sustantivo
-palabra	llanto	agua	2	sustantivo
-palabra	lágrima	agua	2	sustantivo
-palabra	lagrima	agua	2	sustantivo
-palabra	sangre	cuerpo	2	sustantivo
-palabra	espuma	agua	1	sustantivo
-palabra	niebla	agua	1	sustantivo
-palabra	rocío	agua	1	sustantivo
-palabra	rocio	agua	1	sustantivo
-palabra	fuente	agua	2	sustantivo
-raiz	acu	agua	2	-
-raiz	hidr	agua	2	-
-raiz	mar	agua	2	-
-raiz	ond	agua	1	-
-raiz	fluv	agua	2	-
-raiz	pluv	agua	2	-
-raiz	nau	agua	1	-
-palabra	fuego	fuego	3	sustantivo
-palabra	llama	fuego	3	sustantivo
-palabra	brasa	fuego	2	sustantivo
-palabra	ceniza	fuego	1	sustantivo
-palabra	incendio	fuego	3	sustantivo
-palabra	chispa	fuego	1	sustantivo
-palabra	sol	fuego	3	sustantivo
-palabra	ardor	fuego	2	sustantivo
-palabra	humo	fuego	1	sustantivo
-raiz	ign	fuego	3	-
-raiz	pir	fuego	3	-
-raiz	ard	fuego	2	-
-raiz	quem	fuego	2	-
-raiz	cand	fuego	2	-
-raiz	combust	fuego	2	-
-palabra	aire	aire	2	sustantivo
-palabra	viento	aire	2	sustantivo
-palabra	brisa	aire	1	sustantivo
-palabra	soplo	aire	1	sustantivo
-palabra	aliento	aire	2	sustantivo
-palabra	cielo	aire	2	sustantivo
-palabra	nube	aire	1	sustantivo
-palabra	huracán	aire	3	sustantivo
-palabra	huracan	aire	3	sustantivo
-palabra	tormenta	aire	3	sustantivo
-raiz	aer	aire	2	-
-raiz	neum	aire	2	-
-raiz	vent	aire	2	-
-raiz	sopl	aire	1	-
-palabra	tierra	tierra	2	sustantivo
-palabra	piedra	tierra	2	sustantivo
-palabra	polvo	tierra	1	sustantivo
-palabra	barro	tierra	1	sustantivo
-palabra	montaña	tierra	3	sustantivo
-palabra	montana	tierra	3	sustantivo
-palabra	cerro	tierra	2	sustantivo
-palabra	arena	tierra	1	sustantivo
-palabra	raíz	tierra	2	sustantivo
-palabra	raiz	tierra	2	sustantivo
-palabra	bosque	tierra	2	sustantivo
-palabra	selva	tierra	2	sustantivo
-palabra	jardín	tierra	1	sustantivo
-palabra	jardin	tierra	1	sustantivo
-palabra	flor	tierra	1	sustantivo
-raiz	terr	tierra	2	-
-raiz	geo	tierra	2	-
-raiz	petr	tierra	2	-
-raiz	lit	tierra	2	-
-raiz	silv	tierra	2	-
-raiz	flor	tierra	1	-
-raiz	herb	tierra	1	-
-palabra	luz	luz	3	sustantivo
-palabra	claridad	luz	2	sustantivo
-palabra	destello	luz	2	sustantivo
-palabra	brillo	luz	2	sustantivo
-palabra	aurora	luz	2	sustantivo
-palabra	relámpago	luz	3	sustantivo
-palabra	relampago	luz	3	sustantivo
-palabra	rayo	luz	3	sustantivo
-palabra	estrella	luz	2	sustantivo
-raiz	lum	luz	2	-
-raiz	luc	luz	2	-
-raiz	clar	luz	2	-
-raiz	fot	luz	2	-
-raiz	brill	luz	2	-
-raiz	respland	luz	3	-
-palabra	sombra	sombra	2	sustantivo
-palabra	oscuridad	sombra	3	sustantivo
-palabra	noche	sombra	2	sustantivo
-palabra	tinieblas	sombra	3	sustantivo
-palabra	penumbra	sombra	1	sustantivo
-palabra	ocaso	sombra	2	sustantivo
-palabra	abismo	sombra	3	sustantivo
-raiz	sombr	sombra	2	-
-raiz	oscur	sombra	3	-
-raiz	noct	sombra	2	-
-raiz	umbr	sombra	1	-
-raiz	tenebr	sombra	3	-
-palabra	cuerpo	cuerpo	2	sustantivo
-palabra	mano	cuerpo	1	sustantivo
-palabra	ojos	cuerpo	1	sustantivo
-palabra	ojo	cuerpo	1	sustantivo
-palabra	boca	cuerpo	1	sustantivo
-palabra	piel	cuerpo	1	sustantivo
-palabra	pecho	cuerpo	2	sustantivo
-palabra	corazón	cuerpo	3	sustantivo
-palabra	corazon	cuerpo	3	sustantivo
-palabra	hueso	cuerpo	1	sustantivo
-palabra	voz	cuerpo	2	sustantivo
-raiz	corpor	cuerpo	2	-
-raiz	carn	cuerpo	2	-
-raiz	man	cuerpo	1	-
-raiz	ocul	cuerpo	1	-
-raiz	cardi	cuerpo	3	-
-raiz	ose	cuerpo	1	-
-palabra	amor	emoción	3	sustantivo
-palabra	miedo	emoción	2	sustantivo
-palabra	ira	emoción	3	sustantivo
-palabra	alegría	emoción	2	sustantivo
-palabra	alegria	emoción	2	sustantivo
-palabra	tristeza	emoción	2	sustantivo
-palabra	dolor	emoción	3	sustantivo
-palabra	esperanza	emoción	2	sustantivo
-palabra	rabia	emoción	3	sustantivo
-palabra	deseo	emoción	2	sustantivo
-palabra	odio	emoción	3	sustantivo
-palabra	calma	emoción	1	sustantivo
-palabra	pasión	emoción	3	sustantivo
-palabra	pasion	emoción	3	sustantivo
-palabra	nostalgia	emoción	2	sustantivo
-raiz	am	emoción	2	-
-raiz	tem	emoción	2	-
-raiz	odi	emoción	3	-
-raiz	dol	emoción	2	-
-raiz	goz	emoción	2	-
-raiz	trist	emoción	2	-
-raiz	fel	emoción	2	-
-palabra	vuelo	movimiento	2	sustantivo
-palabra	caída	movimiento	2	sustantivo
-palabra	caida	movimiento	2	sustantivo
-palabra	paso	movimiento	1	sustantivo
-palabra	camino	movimiento	2	sustantivo
-palabra	carrera	movimiento	2	sustantivo
-palabra	giro	movimiento	1	sustantivo
-palabra	salto	movimiento	2	sustantivo
-palabra	danza	movimiento	2	sustantivo
-palabra	viaje	movimiento	2	sustantivo
-raiz	mov	movimiento	2	-
-raiz	camin	movimiento	1	-
-raiz	corr	movimiento	2	-
-raiz	vol	movimiento	2	-
-raiz	ca	movimiento	1	-
-raiz	hu	movimiento	2	-
-raiz	gir	movimiento	1	-
-raiz	danz	movimiento	2	-
-palabra	tiempo	tiempo	2	sustantivo
-palabra	ahora	tiempo	2	sustantivo
-palabra	ayer	tiempo	2	sustantivo
-palabra	mañana	tiempo	2	sustantivo
-palabra	manana	tiempo	2	sustantivo
-palabra	siempre	tiempo	3	sustantivo
-palabra	nunca	tiempo	3	sustantivo
-palabra	instante	tiempo	1	sustantivo
-palabra	siglo	tiempo	3	sustantivo
-palabra	alba	tiempo	2	sustantivo
-raiz	tempor	tiempo	2	-
-raiz	cron	tiempo	2	-
-raiz	añ	tiempo	2	-
-raiz	an	tiempo	1	-
-raiz	hor	tiempo	1	-
-raiz	mañan	tiempo	2	-
-palabra	sonido	sonido	2	sustantivo
-palabra	silencio	sonido	2	sustantivo
-palabra	grito	sonido	3	sustantivo
-palabra	canto	sonido	2	sustantivo
-palabra	eco	sonido	1	sustantivo
-palabra	ruido	sonido	2	sustantivo
-palabra	música	sonido	2	sustantivo
-palabra	musica	sonido	2	sustantivo
-palabra	trueno	sonido	3	sustantivo
-raiz	son	sonido	2	-
-raiz	aud	sonido	2	-
-raiz	cant	sonido	2	-
-raiz	grit	sonido	3	-
-raiz	silenc	sonido	2	-
-raiz	ruid	sonido	2	-
-raiz	music	sonido	2	-
-palabra	forma	forma	1	sustantivo
-palabra	círculo	forma	1	sustantivo
-palabra	circulo	forma	1	sustantivo
-palabra	línea	forma	1	sustantivo
-palabra	linea	forma	1	sustantivo
-palabra	vacío	forma	2	sustantivo
-palabra	vacio	forma	2	sustantivo
-palabra	centro	forma	1	sustantivo
-palabra	borde	forma	1	sustantivo
-palabra	hueco	forma	1	sustantivo
-raiz	form	forma	1	-
-raiz	figur	forma	1	-
-raiz	circ	forma	1	-
-raiz	rect	forma	1	-
-palabra	vida	vida	3	sustantivo
-palabra	nacimiento	vida	3	sustantivo
-palabra	semilla	vida	2	sustantivo
-palabra	fruto	vida	2	sustantivo
-palabra	respiro	vida	2	sustantivo
-palabra	niño	vida	2	sustantivo
-palabra	nino	vida	2	sustantivo
-palabra	madre	vida	3	sustantivo
-raiz	viv	vida	3	-
-raiz	nac	vida	3	-
-raiz	crec	vida	2	-
-raiz	bio	vida	2	-
-raiz	fertil	vida	2	-
-raiz	germ	vida	2	-
-palabra	muerte	muerte	3	sustantivo
-palabra	fin	muerte	2	sustantivo
-palabra	tumba	muerte	2	sustantivo
-palabra	cadáver	muerte	3	sustantivo
-palabra	cadaver	muerte	3	sustantivo
-palabra	ruina	muerte	2	sustantivo
-palabra	olvido	muerte	2	sustantivo
-raiz	muert	muerte	3	-
-raiz	mor	muerte	3	-
-raiz	funeb	muerte	2	-
-raiz	cadav	muerte	3	-
-raiz	aniquil	muerte	3	-
-sufijo	ísimo	-	3	aumentativo
-sufijo	isimo	-	3	aumentativo
-sufijo	ísima	-	3	aumentativo
-sufijo	isima	-	3	aumentativo
-sufijo	azo	-	3	aumentativo
-sufijo	aza	-	3	aumentativo
-sufijo	ón	-	2	aumentativo
-sufijo	on	-	2	aumentativo
-sufijo	ona	-	2	aumentativo
-sufijo	ote	-	2	aumentativo
-sufijo	ota	-	2	aumentativo
-sufijo	ito	-	-1	diminutivo
-sufijo	ita	-	-1	diminutivo
-sufijo	illo	-	-1	diminutivo
-sufijo	illa	-	-1	diminutivo
-sufijo	ico	-	-1	diminutivo
-sufijo	ica	-	-1	diminutivo
-sufijo	uelo	-	-1	diminutivo
-sufijo	uela	-	-1	diminutivo
-morfologia	mente	-	0	adverbio
-morfologia	ando	-	0	gerundio
-morfologia	iendo	-	0	gerundio
-morfologia	yendo	-	0	gerundio
-morfologia	ado	-	0	participio
-morfologia	ido	-	0	participio
-morfologia	ción	-	0	sustantivo
-morfologia	cion	-	0	sustantivo
-morfologia	sión	-	0	sustantivo
-morfologia	sion	-	0	sustantivo
-morfologia	dad	-	0	sustantivo
-morfologia	tad	-	0	sustantivo
-morfologia	tud	-	0	sustantivo
-morfologia	miento	-	0	sustantivo
-morfologia	ncia	-	0	sustantivo
-morfologia	oso	-	0	adjetivo
-morfologia	osa	-	0	adjetivo
-morfologia	ivo	-	0	adjetivo
-morfologia	iva	-	0	adjetivo
-morfologia	able	-	0	adjetivo
-morfologia	ible	-	0	adjetivo
-morfologia	ante	-	0	adjetivo
-morfologia	ente	-	0	adjetivo
-morfologia	al	-	0	adjetivo
-morfologia	ar	-	0	verbo_infinitivo
-morfologia	er	-	0	verbo_infinitivo
-morfologia	ir	-	0	verbo_infinitivo
-morfologia	amos	-	0	verbo
-morfologia	emos	-	0	verbo
-morfologia	imos	-	0	verbo
-morfologia	aba	-	0	verbo
-morfologia	ían	-	0	verbo
-morfologia	ian	-	0	verbo
-morfologia	ré	-	0	verbo
-morfologia	rás	-	0	verbo
-morfologia	rá	-	0	verbo
+tipo	patron	dominio	intensidad	rasgo	efecto
+palabra	agua	agua	2	sustantivo	-
+palabra	mar	agua	3	sustantivo	-
+palabra	ola	agua	2	sustantivo	-
+palabra	marea	agua	2	sustantivo	-
+palabra	rio	agua	2	sustantivo	-
+palabra	lluvia	agua	2	sustantivo	-
+palabra	llanto	agua	2	sustantivo	-
+palabra	lagrima	agua	2	sustantivo	-
+palabra	sangre	cuerpo	2	sustantivo	-
+palabra	espuma	agua	1	sustantivo	-
+palabra	niebla	agua	1	sustantivo	niebla
+palabra	rocio	agua	1	sustantivo	-
+palabra	fuente	agua	2	sustantivo	-
+palabra	cascada	agua	2	sustantivo	-
+palabra	lago	agua	2	sustantivo	-
+palabra	oceano	agua	3	sustantivo	-
+palabra	gota	agua	1	sustantivo	-
+palabra	diluvio	agua	3	sustantivo	-
+palabra	riachuelo	agua	2	sustantivo	-
+palabra	charco	agua	1	sustantivo	-
+palabra	oleaje	agua	2	sustantivo	-
+palabra	corriente	agua	2	sustantivo	-
+raiz	acu	agua	2	-	-
+raiz	hidr	agua	2	-	-
+raiz	ond	agua	1	-	-
+raiz	fluv	agua	2	-	-
+raiz	pluv	agua	2	-	-
+palabra	fuego	fuego	3	sustantivo	-
+palabra	llama	fuego	3	sustantivo	-
+palabra	brasa	fuego	2	sustantivo	-
+palabra	ceniza	fuego	1	sustantivo	-
+palabra	incendio	fuego	3	sustantivo	-
+palabra	chispa	fuego	1	sustantivo	-
+palabra	sol	fuego	3	sustantivo	-
+palabra	ardor	fuego	2	sustantivo	-
+palabra	humo	fuego	1	sustantivo	-
+palabra	volcan	fuego	3	sustantivo	-
+palabra	lumbre	fuego	2	sustantivo	-
+palabra	hoguera	fuego	3	sustantivo	-
+palabra	lava	fuego	3	sustantivo	-
+palabra	arder	fuego	2	verbo	energia
+palabra	arde	fuego	2	verbo	energia
+raiz	ign	fuego	3	-	-
+raiz	pir	fuego	3	-	-
+raiz	ard	fuego	2	-	-
+raiz	quem	fuego	2	-	-
+raiz	cand	fuego	2	-	-
+raiz	combust	fuego	2	-	-
+palabra	aire	aire	2	sustantivo	-
+palabra	viento	aire	2	sustantivo	-
+palabra	brisa	aire	1	sustantivo	-
+palabra	soplo	aire	1	sustantivo	-
+palabra	aliento	aire	2	sustantivo	-
+palabra	cielo	aire	2	sustantivo	-
+palabra	nube	aire	1	sustantivo	-
+palabra	huracan	aire	3	sustantivo	-
+palabra	tormenta	aire	3	sustantivo	-
+palabra	rafaga	aire	2	sustantivo	-
+palabra	vendaval	aire	3	sustantivo	-
+raiz	aer	aire	2	-	-
+raiz	neum	aire	2	-	-
+raiz	vent	aire	2	-	-
+raiz	sopl	aire	1	-	-
+palabra	tierra	tierra	2	sustantivo	-
+palabra	piedra	tierra	2	sustantivo	-
+palabra	polvo	tierra	1	sustantivo	-
+palabra	barro	tierra	1	sustantivo	-
+palabra	montana	tierra	3	sustantivo	-
+palabra	cerro	tierra	2	sustantivo	-
+palabra	arena	tierra	1	sustantivo	-
+palabra	raiz	tierra	2	sustantivo	-
+palabra	bosque	tierra	2	sustantivo	-
+palabra	selva	tierra	2	sustantivo	-
+palabra	jardin	tierra	1	sustantivo	-
+palabra	flor	tierra	1	sustantivo	-
+palabra	roca	tierra	2	sustantivo	-
+palabra	loma	tierra	1	sustantivo	-
+palabra	colina	tierra	1	sustantivo	-
+palabra	pradera	tierra	1	sustantivo	-
+palabra	canon	tierra	2	sustantivo	-
+palabra	penasco	tierra	2	sustantivo	-
+raiz	terr	tierra	2	-	-
+raiz	geo	tierra	2	-	-
+raiz	petr	tierra	2	-	-
+raiz	lit	tierra	2	-	-
+raiz	silv	tierra	2	-	-
+raiz	herb	tierra	1	-	-
+palabra	luz	luz	3	sustantivo	luz
+palabra	claridad	luz	2	sustantivo	-
+palabra	destello	luz	2	sustantivo	-
+palabra	brillo	luz	2	sustantivo	-
+palabra	aurora	luz	2	sustantivo	-
+palabra	relampago	luz	3	sustantivo	-
+palabra	rayo	luz	3	sustantivo	-
+palabra	estrella	luz	2	sustantivo	-
+palabra	fulgor	luz	3	sustantivo	-
+palabra	resplandor	luz	3	sustantivo	-
+palabra	brillar	luz	2	verbo	luz
+palabra	brilla	luz	2	verbo	luz
+raiz	lum	luz	2	-	-
+raiz	luc	luz	2	-	-
+raiz	clar	luz	2	-	-
+raiz	fot	luz	2	-	-
+raiz	brill	luz	2	-	-
+raiz	respland	luz	3	-	-
+palabra	sombra	sombra	2	sustantivo	oscuro
+palabra	oscuridad	sombra	3	sustantivo	oscuro
+palabra	noche	sombra	2	sustantivo	oscuro
+palabra	tinieblas	sombra	3	sustantivo	oscuro
+palabra	penumbra	sombra	1	sustantivo	oscuro
+palabra	ocaso	sombra	2	sustantivo	oscuro
+palabra	abismo	sombra	3	sustantivo	oscuro
+palabra	crepusculo	sombra	2	sustantivo	oscuro
+raiz	sombr	sombra	2	-	-
+raiz	oscur	sombra	3	-	-
+raiz	noct	sombra	2	-	-
+raiz	umbr	sombra	1	-	-
+raiz	tenebr	sombra	3	-	-
+palabra	cuerpo	cuerpo	2	sustantivo	-
+palabra	mano	cuerpo	1	sustantivo	-
+palabra	ojo	cuerpo	1	sustantivo	-
+palabra	boca	cuerpo	1	sustantivo	-
+palabra	piel	cuerpo	1	sustantivo	-
+palabra	pecho	cuerpo	2	sustantivo	-
+palabra	corazon	cuerpo	3	sustantivo	-
+palabra	hueso	cuerpo	1	sustantivo	-
+palabra	voz	cuerpo	2	sustantivo	-
+palabra	brazo	cuerpo	1	sustantivo	-
+palabra	pierna	cuerpo	1	sustantivo	-
+palabra	palma	cuerpo	1	sustantivo	-
+palabra	nuca	cuerpo	1	sustantivo	-
+palabra	columna	cuerpo	2	sustantivo	-
+palabra	dedos	cuerpo	1	sustantivo	-
+raiz	corpor	cuerpo	2	-	-
+raiz	carn	cuerpo	2	-	-
+raiz	ocul	cuerpo	1	-	-
+raiz	cardi	cuerpo	3	-	-
+raiz	ose	cuerpo	1	-	-
+palabra	amor	emocion	3	sustantivo	-
+palabra	miedo	emocion	2	sustantivo	oscuro
+palabra	temor	emocion	2	sustantivo	oscuro
+palabra	pavor	emocion	3	sustantivo	oscuro
+palabra	ira	emocion	3	sustantivo	-
+palabra	alegria	emocion	2	sustantivo	-
+palabra	tristeza	emocion	2	sustantivo	-
+palabra	dolor	emocion	3	sustantivo	-
+palabra	esperanza	emocion	2	sustantivo	-
+palabra	rabia	emocion	3	sustantivo	-
+palabra	deseo	emocion	2	sustantivo	-
+palabra	odio	emocion	3	sustantivo	-
+palabra	calma	emocion	1	sustantivo	calma
+palabra	pasion	emocion	3	sustantivo	-
+palabra	nostalgia	emocion	2	sustantivo	-
+palabra	ternura	emocion	2	sustantivo	-
+palabra	furia	emocion	3	sustantivo	caos
+palabra	ansia	emocion	2	sustantivo	energia
+palabra	melancolia	emocion	2	sustantivo	-
+palabra	euforia	emocion	3	sustantivo	-
+palabra	vertigo	emocion	3	sustantivo	caos
+raiz	odi	emocion	3	-	-
+raiz	dol	emocion	2	-	-
+raiz	goz	emocion	2	-	-
+raiz	trist	emocion	2	-	-
+raiz	fel	emocion	2	-	-
+palabra	vuelo	movimiento	2	sustantivo	-
+palabra	caida	movimiento	2	sustantivo	-
+palabra	paso	movimiento	1	sustantivo	-
+palabra	camino	movimiento	2	sustantivo	-
+palabra	carrera	movimiento	2	sustantivo	-
+palabra	giro	movimiento	1	sustantivo	-
+palabra	salto	movimiento	2	sustantivo	-
+palabra	danza	movimiento	2	sustantivo	-
+palabra	viaje	movimiento	2	sustantivo	-
+palabra	remolino	movimiento	2	sustantivo	-
+palabra	vaiven	movimiento	2	sustantivo	-
+palabra	baila	movimiento	2	verbo	deriva
+palabra	bailar	movimiento	2	verbo	deriva
+palabra	corre	movimiento	2	verbo	-
+palabra	correr	movimiento	2	verbo	-
+palabra	vuela	movimiento	2	verbo	deriva
+palabra	volar	movimiento	2	verbo	deriva
+palabra	gira	movimiento	1	verbo	-
+palabra	girar	movimiento	1	verbo	-
+palabra	tiembla	movimiento	2	verbo	energia
+palabra	temblar	movimiento	2	verbo	energia
+palabra	salta	movimiento	2	verbo	-
+palabra	saltar	movimiento	2	verbo	-
+palabra	cae	movimiento	2	verbo	-
+palabra	caer	movimiento	2	verbo	-
+palabra	ondula	movimiento	2	verbo	deriva
+palabra	ondear	movimiento	2	verbo	deriva
+palabra	flamea	movimiento	2	verbo	deriva
+palabra	flamear	movimiento	2	verbo	deriva
+palabra	mueve	movimiento	2	verbo	-
+palabra	mover	movimiento	2	verbo	-
+raiz	mov	movimiento	2	-	-
+raiz	camin	movimiento	1	-	-
+raiz	corr	movimiento	2	-	-
+raiz	vol	movimiento	2	-	-
+raiz	danz	movimiento	2	-	-
+palabra	tiempo	tiempo	2	sustantivo	-
+palabra	ahora	tiempo	2	sustantivo	-
+palabra	ayer	tiempo	2	sustantivo	-
+palabra	manana	tiempo	2	sustantivo	-
+palabra	siempre	tiempo	3	sustantivo	-
+palabra	nunca	tiempo	3	sustantivo	-
+palabra	instante	tiempo	1	sustantivo	-
+palabra	siglo	tiempo	3	sustantivo	-
+palabra	alba	tiempo	2	sustantivo	-
+palabra	eternidad	tiempo	3	sustantivo	-
+palabra	fugacidad	tiempo	2	sustantivo	-
+palabra	estacion	tiempo	2	sustantivo	-
+palabra	primavera	tiempo	2	sustantivo	-
+palabra	invierno	tiempo	2	sustantivo	-
+palabra	verano	tiempo	2	sustantivo	-
+raiz	tempor	tiempo	2	-	-
+raiz	cron	tiempo	2	-	-
+raiz	manan	tiempo	2	-	-
+palabra	sonido	sonido	2	sustantivo	-
+palabra	silencio	sonido	2	sustantivo	-
+palabra	grito	sonido	3	sustantivo	-
+palabra	canto	sonido	2	sustantivo	-
+palabra	eco	sonido	1	sustantivo	-
+palabra	ruido	sonido	2	sustantivo	-
+palabra	musica	sonido	2	sustantivo	-
+palabra	trueno	sonido	3	sustantivo	-
+palabra	murmullo	sonido	2	sustantivo	-
+palabra	susurro	sonido	2	sustantivo	-
+palabra	campana	sonido	2	sustantivo	-
+palabra	nota	sonido	1	sustantivo	-
+raiz	son	sonido	2	-	-
+raiz	aud	sonido	2	-	-
+raiz	cant	sonido	2	-	-
+raiz	grit	sonido	3	-	-
+raiz	silenc	sonido	2	-	-
+raiz	ruid	sonido	2	-	-
+raiz	music	sonido	2	-	-
+palabra	forma	forma	1	sustantivo	-
+palabra	circulo	forma	1	sustantivo	-
+palabra	linea	forma	1	sustantivo	-
+palabra	vacio	forma	2	sustantivo	oscuro
+palabra	centro	forma	1	sustantivo	-
+palabra	borde	forma	1	sustantivo	-
+palabra	hueco	forma	1	sustantivo	-
+palabra	espiral	forma	2	sustantivo	-
+palabra	esfera	forma	2	sustantivo	-
+palabra	eje	forma	1	sustantivo	-
+raiz	form	forma	1	-	-
+raiz	figur	forma	1	-	-
+raiz	circ	forma	1	-	-
+raiz	rect	forma	1	-	-
+palabra	vida	vida	3	sustantivo	-
+palabra	nacimiento	vida	3	sustantivo	-
+palabra	semilla	vida	2	sustantivo	-
+palabra	fruto	vida	2	sustantivo	-
+palabra	respiro	vida	2	sustantivo	-
+palabra	nino	vida	2	sustantivo	-
+palabra	madre	vida	3	sustantivo	-
+palabra	latido	vida	2	sustantivo	-
+palabra	brote	vida	2	sustantivo	-
+palabra	renacer	vida	3	sustantivo	-
+raiz	viv	vida	3	-	-
+raiz	nac	vida	3	-	-
+raiz	crec	vida	2	-	-
+raiz	bio	vida	2	-	-
+raiz	fertil	vida	2	-	-
+raiz	germ	vida	2	-	-
+palabra	muerte	muerte	3	sustantivo	oscuro
+palabra	fin	muerte	2	sustantivo	-
+palabra	tumba	muerte	2	sustantivo	-
+palabra	cadaver	muerte	3	sustantivo	-
+palabra	ruina	muerte	2	sustantivo	-
+palabra	olvido	muerte	2	sustantivo	-
+palabra	cranio	muerte	3	sustantivo	-
+raiz	muert	muerte	3	-	-
+raiz	mor	muerte	3	-	-
+raiz	funeb	muerte	2	-	-
+raiz	cadav	muerte	3	-	-
+raiz	aniquil	muerte	3	-	-
+palabra	acuarela	forma	1	sustantivo	acuarela
+palabra	oleo	forma	1	sustantivo	oleo
+palabra	tinta	forma	1	sustantivo	tinta
+palabra	neon	forma	1	sustantivo	neon
+palabra	bruma	agua	1	sustantivo	niebla
+palabra	oscuro	sombra	2	adjetivo	oscuro
+palabra	luminoso	luz	2	adjetivo	luz
+palabra	brillante	luz	2	adjetivo	luz
+palabra	rapido	movimiento	2	adjetivo	energia
+palabra	veloz	movimiento	2	adjetivo	energia
+palabra	lento	movimiento	2	adjetivo	calma
+palabra	lenta	movimiento	2	adjetivo	calma
+palabra	quieto	movimiento	2	adjetivo	calma
+palabra	quieta	movimiento	2	adjetivo	calma
+palabra	caos	forma	3	sustantivo	caos
+palabra	azar	forma	3	sustantivo	caos
+palabra	azaroso	forma	3	adjetivo	caos
+palabra	propaga	movimiento	2	verbo	ciclo
+palabra	propagar	movimiento	2	verbo	ciclo
+palabra	invita	movimiento	2	verbo	centro
+palabra	invitar	movimiento	2	verbo	centro
+palabra	existe	forma	2	verbo	centro
+palabra	existir	forma	2	verbo	centro
+sufijo	isimo	-	2	aumentativo	-
+sufijo	isima	-	2	aumentativo	-
+sufijo	azo	-	3	aumentativo	-
+sufijo	aza	-	3	aumentativo	-
+sufijo	on	-	2	aumentativo	-
+sufijo	ona	-	2	aumentativo	-
+sufijo	ote	-	2	aumentativo	-
+sufijo	ota	-	2	aumentativo	-
+sufijo	ito	-	-1	diminutivo	-
+sufijo	ita	-	-1	diminutivo	-
+sufijo	illo	-	-1	diminutivo	-
+sufijo	illa	-	-1	diminutivo	-
+sufijo	ico	-	-1	diminutivo	-
+sufijo	ica	-	-1	diminutivo	-
+sufijo	uelo	-	-1	diminutivo	-
+sufijo	uela	-	-1	diminutivo	-
+morfologia	mente	-	0	adverbio	-
+morfologia	ando	-	0	gerundio	-
+morfologia	iendo	-	0	gerundio	-
+morfologia	yendo	-	0	gerundio	-
+morfologia	ado	-	0	participio	-
+morfologia	ido	-	0	participio	-
+morfologia	cion	-	0	sustantivo	-
+morfologia	sion	-	0	sustantivo	-
+morfologia	dad	-	0	sustantivo	-
+morfologia	tad	-	0	sustantivo	-
+morfologia	tud	-	0	sustantivo	-
+morfologia	miento	-	0	sustantivo	-
+morfologia	ncia	-	0	sustantivo	-
+morfologia	oso	-	0	adjetivo	-
+morfologia	osa	-	0	adjetivo	-
+morfologia	ivo	-	0	adjetivo	-
+morfologia	iva	-	0	adjetivo	-
+morfologia	able	-	0	adjetivo	-
+morfologia	ible	-	0	adjetivo	-
+morfologia	ante	-	0	adjetivo	-
+morfologia	ente	-	0	adjetivo	-
+morfologia	al	-	0	adjetivo	-
+morfologia	ar	-	0	verbo	-
+morfologia	er	-	0	verbo	-
+morfologia	ir	-	0	verbo	-
+morfologia	amos	-	0	verbo	-
+morfologia	emos	-	0	verbo	-
+morfologia	imos	-	0	verbo	-
+morfologia	aba	-	0	verbo	-
+morfologia	ian	-	0	verbo	-
+morfologia	re	-	0	verbo	-
+morfologia	ra	-	0	verbo	-

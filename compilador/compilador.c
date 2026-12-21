@@ -11,17 +11,12 @@
 #include <unistd.h>
 #include <time.h>
 #include "texto.h"
+#include "semantica.h"
 
 typedef unsigned char u8;
 
 extern const u8 corredor_inicio[];
 extern const u8 corredor_fin[];
-
-typedef enum { DOMINIO_NINGUNO=0,DOMINIO_AGUA,DOMINIO_FUEGO,DOMINIO_AIRE,DOMINIO_TIERRA,DOMINIO_LUZ,DOMINIO_SOMBRA,DOMINIO_CUERPO,DOMINIO_EMOCION,DOMINIO_MOVIMIENTO,DOMINIO_TIEMPO,DOMINIO_SONIDO,DOMINIO_FORMA,DOMINIO_VIDA,DOMINIO_MUERTE } dominio_poetico;
-typedef enum { CLASE_NINGUNA=0,CLASE_SUSTANTIVO,CLASE_VERBO,CLASE_ADJETIVO,CLASE_ADVERBIO,CLASE_OTRO } clase_palabra;
-typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabra;
-typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; } rasgos_poeticos;
-rasgos_poeticos clasificar_palabra(const char *palabra);
 int obra_generar_desde_texto(const char *texto, const char *salida);
 int obra_generar_desde_texto_tick(const char *texto, const char *salida, int tick);
 int obra_generar_desde_texto_tick_tamano(const char *texto, const char *salida, int tick, int an, int al);
@@ -116,7 +111,7 @@ static int compilar_a_archivo(const char *entrada, const char *salida) {
                 r=clasificar_palabra(w);
                 if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)) continue;
                 ln=strlen(w); if(ln>63) ln=63;
-                rec[0]=(unsigned char)r.dominio; rec[1]=(unsigned char)r.clase; rec[2]=(unsigned char)r.numero; rec[3]=(unsigned char)r.intensidad; rec[4]=0; rec[5]=(unsigned char)ln; rec[6]=0; rec[7]=0;
+                rec[0]=(unsigned char)r.dominio; rec[1]=(unsigned char)r.clase; rec[2]=(unsigned char)r.numero; rec[3]=(unsigned char)r.intensidad; rec[4]=0; rec[5]=(unsigned char)ln; rec[6]=r.efecto; rec[7]=0;
                 fwrite(rec,1,8,f); fwrite(w,1,ln,f);
                 continue;
             }
