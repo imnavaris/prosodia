@@ -47,5 +47,8 @@ int emitir_wasm(const unsigned char *datos, size_t largo, const Vocabulario *v, 
 int traducir_formato(const unsigned char *datos, size_t largo, const Vocabulario *v, const char *raiz, int wasm, Buffer *salida, Diagnostico *d);
 
 void sha256_hex(const unsigned char *datos, size_t largo, char destino[65]);
+uint64_t fnv64(const unsigned char *datos, size_t largo);
+uint32_t cp_minuscula(uint32_t cp);
+char cp_plegar(uint32_t cp);
 
 #endif

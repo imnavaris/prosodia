@@ -52,7 +52,7 @@ La torre se desvaneció pudriéndose hasta el infinito.
 Ahí fue el mar el culpable.
 ```
 
-Prosodia detecta una torre que se desvanece, un mar que ondula y una relación de causalidad entre ambos. Las palabras desconocidas no hacen fallar el programa: reciben una interpretación estable y determinista.
+Prosodia detecta una torre que se desvanece, un mar que ondula y una relación de causalidad entre ambos. Las palabras desconocidas no hacen fallar el programa y no generan nada: se ignoran sin producir entidades, acciones, imagen ni sonido.
 
 ## Ejecutable autónomo
 
@@ -83,11 +83,11 @@ Con `--ver`, después de compilar se ejecuta el binario. Si hay entorno gráfico
 
 Con SDL2 y entorno gráfico, `prosodia vivo` abre un entorno de live coding con dos paneles dentro de la misma ventana:
 
-- Panel izquierdo: editor del poema en Prosodia. Se escribe directamente en español, con tildes, eñes y signos de puntuación.
-- Panel derecho: resultado en vivo. Al presionar Enter se compila el poema y se muestra la escena animada; el audio se actualiza y se reproduce en bucle.
-- Barra inferior: estado de compilación, cantidad de versos, entidades y acciones, tiempo de análisis y comienzo de la huella del plan. Si hay un error, se muestra el diagnóstico sin perder la última escena válida.
+- Panel izquierdo: editor del poema en Prosodia. Se escribe directamente en español, con tildes, eñes y signos de puntuación. No tiene textos ni ayudas permanentes: solo el poema y el cursor.
+- Panel derecho: resultado en vivo ocupando todo el panel. Al presionar Enter se compila el poema y se muestra la escena animada; el audio se actualiza y se reproduce en bucle generativo.
+- Barra inferior: solo estadísticas de compilación (versos, entidades, acciones y milisegundos). En la esquina inferior derecha hay un botón `?`; recién al apretarlo aparece la ayuda con los atajos. También responde a `?` o `F1`.
 
-Atajos del editor:
+Atajos del editor (dentro de la ayuda del botón `?`):
 
 | Tecla | Efecto |
 | --- | --- |
@@ -97,7 +97,11 @@ Atajos del editor:
 | `Ctrl+L` | Limpia el poema. |
 | `Ctrl+V` | Pega texto del portapapeles. |
 | `Ctrl+S` | Guarda en el archivo indicado al abrir `prosodia vivo archivo.prs`. |
-| `Esc` | Cierra el entorno. |
+| `Esc` | Cierra la ayuda o el entorno. |
+
+Las palabras que no existen en el léxico no generan nada: ni entidades, ni acciones, ni imagen, ni sonido. Si el poema no tiene palabras conocidas, el panel queda vacío y el audio en silencio.
+
+El motor visual y sonoro es generativo y continuo: no usa figuras predeterminadas por palabra. Cada palabra conocida aporta genes derivados de su forma (color, tamaño, brillo, velocidad, caos, armonía, movimiento) y el poema se compone con primitivas paramétricas continuas y síntesis de audio evolutiva. Los modificadores fijos (colores, tamaños, intensidad, velocidad, estatismo, etc.) ajustan esos parámetros, y las sinergias entre entidades y acciones producen el resultado emergente. En la GUI el tiempo visual y el audio avanzan de forma continua, sin repetir un bucle cerrado.
 
 El análisis y la actualización de escena toman milisegundos, muy por debajo de un segundo. Para archivos sin entorno gráfico, `prosodia vivo archivo.prs` mantiene el modo consola con recarga automática al guardar cambios, y escribe la escena en `salida/vivo/` (o en la carpeta indicada con `--salida`).
 

@@ -98,15 +98,6 @@ static void analizar_c(const unsigned char *s, size_t n, Cinta *c) {
     agregar_ficha(c, CT_EOF, "", 0);
 }
 
-static uint64_t fnv64(const unsigned char *datos, size_t largo) {
-    uint64_t h = 1469598103934665603ULL;
-    for (size_t i = 0; i < largo; i++) {
-        h ^= datos[i];
-        h *= 1099511628211ULL;
-    }
-    return h;
-}
-
 static int id_igual(const Ficha *f, const char *s) {
     return f->tipo == CT_ID && strcmp(f->texto, s) == 0;
 }

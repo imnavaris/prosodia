@@ -106,7 +106,7 @@ static int insertar(Registro *regs, uint32_t *tabla, size_t cap, size_t *n,
         size_t idx = tabla[slot] - 1;
         if (strcmp(regs[idx].pleg, pleg) == 0) {
             unsigned char previa = regs[idx].cat;
-            if (cat == 1 && previa != 1) {
+            if ((cat == 1 && previa != 1) || (cat == 0 && previa == 2)) {
                 regs[idx].cat = cat;
                 snprintf(regs[idx].lema, sizeof regs[idx].lema, "%s", lema);
             }

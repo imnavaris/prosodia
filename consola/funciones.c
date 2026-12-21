@@ -1146,3 +1146,41 @@ void sha256_hex(const unsigned char *datos, size_t largo, char destino[65]) {
     }
     destino[64] = 0;
 }
+
+uint64_t fnv64(const unsigned char *datos, size_t largo) {
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < largo; i++) {
+        h ^= datos[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+uint32_t cp_minuscula(uint32_t cp) {
+    if (cp >= 'A' && cp <= 'Z') return cp + 32;
+    switch (cp) {
+        case 0xc1: return 0xe1;
+        case 0xc9: return 0xe9;
+        case 0xcd: return 0xed;
+        case 0xd3: return 0xf3;
+        case 0xda: return 0xfa;
+        case 0xdc: return 0xfc;
+        case 0xd1: return 0xf1;
+        default: return cp;
+    }
+}
+
+char cp_plegar(uint32_t cp) {
+    cp = cp_minuscula(cp);
+    if ((cp >= 'a' && cp <= 'z') || (cp >= '0' && cp <= '9')) return (char)cp;
+    switch (cp) {
+        case 0xe1: case 0xe0: case 0xe2: case 0xe4: case 0xe3: return 'a';
+        case 0xe9: case 0xe8: case 0xea: case 0xeb: return 'e';
+        case 0xed: case 0xec: case 0xee: case 0xef: return 'i';
+        case 0xf3: case 0xf2: case 0xf4: case 0xf6: case 0xf5: return 'o';
+        case 0xfa: case 0xf9: case 0xfb: case 0xfc: case 0xfd: return 'u';
+        case 0xf1: return 'n';
+        case 0xe7: return 'c';
+        default: return ' ';
+    }
+}

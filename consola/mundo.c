@@ -7,7 +7,7 @@
 #include <string.h>
 
 enum {
-    PAL_VACIA = 0, PAL_SUST, PAL_VERBO, PAL_ADJ, PAL_ADV, PAL_NUM, PAL_COPULA, PAL_NEG
+    PAL_VACIA = 0, PAL_SUST, PAL_VERBO, PAL_ADJ, PAL_ADV, PAL_NUM, PAL_COPULA, PAL_NEG, PAL_DESCONOCIDA
 };
 
 typedef struct {
@@ -27,15 +27,6 @@ typedef struct {
     int estrofas;
     int clausulas;
 } Texto;
-
-static uint64_t fnv64(const unsigned char *datos, size_t largo) {
-    uint64_t h = 1469598103934665603ULL;
-    for (size_t i = 0; i < largo; i++) {
-        h ^= datos[i];
-        h *= 1099511628211ULL;
-    }
-    return h;
-}
 
 static int decodificar(const unsigned char *s, size_t n, size_t *pos, uint32_t *cp) {
     if (*pos >= n) return 0;
@@ -128,7 +119,7 @@ static int es_vacia(const char *p) {
         "el", "la", "los", "las", "un", "una", "unos", "unas", "lo", "al", "del",
         "de", "a", "en", "y", "e", "o", "u", "que", "se", "su", "sus", "mi", "mis",
         "tu", "tus", "nuestro", "nuestra", "nuestros", "nuestras", "este", "esta",
-        "estos", "estas", "ese", "esa", "esos", "esas", "aquel", "aquella", "esos",
+        "estos", "estas", "ese", "esa", "esos", "esas", "aquel", "aquella",
         "con", "por", "para", "sin", "sobre", "bajo", "entre", "hacia", "hasta",
         "desde", "durante", "contra", "segun", "ni", "pero", "mas", "muy", "tan",
         "como", "cuando", "donde", "quien", "cual", "cuyo", "cuya", "todo", "toda",
@@ -209,6 +200,13 @@ static int es_adjetivo(const char *p) {
         "antiguo", "antigua", "sagrado", "sagrada", "secreto", "secreta", "desnudo",
         "desnuda", "abierto", "abierta", "cerrado", "cerrada", "quebrado", "quebrada",
         "fino", "fina", "dormido", "dormida", "minimo", "minima", "aislado", "aislada",
+        "estatico", "estatica", "inmovil", "quieto", "quieta", "caotico", "caotica", "salvaje",
+        "armonico", "armonica", "sereno", "serena", "ordenado", "ordenada", "lento", "lenta",
+        "rapido", "rapida", "veloz", "presto", "vivo", "viva", "dinamico", "dinamica", "vibrante",
+        "intenso", "intensa", "tenue", "tenues", "opaco", "opaca", "transparente", "sutil",
+        "denso", "densa", "densos", "densas", "frio", "fria", "frios", "frias", "calido", "calida",
+        "calidos", "calidas", "apagado", "apagada", "diminuto", "diminuta", "minusculo", "minuscula",
+        "acelerado", "acelerada", "oscuro", "oscura", "claro", "clara", "antiguo", "antigua",
         NULL
     };
     for (int i = 0; adjs[i]; i++) if (strcmp(p, adjs[i]) == 0) return 1;
@@ -284,7 +282,7 @@ static const RaizVerbal raices_verbales[] = {
     { ACC_MOVER, "danz" }, { ACC_MOVER, "bail" }, { ACC_MOVER, "vag" }, { ACC_MOVER, "lleg" },
     { ACC_MOVER, "part" }, { ACC_MOVER, "sal" }, { ACC_MOVER, "entr" }, { ACC_MOVER, "segu" },
     { ACC_MOVER, "persig" }, { ACC_MOVER, "huy" }, { ACC_MOVER, "escap" }, { ACC_MOVER, "roz" },
-    { ACC_MOVER, "busc" }, { ACC_MOVER, "ven" }, { ACC_MOVER, "vien" }, { ACC_MOVER, "vuel" },
+    { ACC_MOVER, "busc" }, { ACC_MOVER, "ven" }, { ACC_MOVER, "vien" },
     { -1, NULL }
 };
 
@@ -319,138 +317,6 @@ static int terminacion_verbal(const char *p) {
     return 0;
 }
 
-typedef struct { const char *nombre; int forma; int dominio; double r, g, b; double tam; } FormaNombre;
-
-static const FormaNombre formas_nombres[] = {
-    { "torre", FORMA_TORRE, 3, 165, 155, 145, 0.72 },
-    { "muro", FORMA_TORRE, 2, 150, 145, 135, 0.55 },
-    { "pared", FORMA_TORRE, 2, 150, 145, 135, 0.55 },
-    { "casa", FORMA_TORRE, 2, 180, 150, 115, 0.5 },
-    { "edificio", FORMA_TORRE, 2, 150, 150, 165, 0.62 },
-    { "puerta", FORMA_TORRE, 2, 140, 100, 70, 0.42 },
-    { "ventana", FORMA_TORRE, 1, 150, 190, 230, 0.3 },
-    { "columna", FORMA_TORRE, 2, 180, 175, 160, 0.6 },
-    { "catedral", FORMA_TORRE, 2, 185, 180, 165, 0.68 },
-    { "ciudad", FORMA_TORRE, 2, 120, 130, 155, 0.66 },
-    { "castillo", FORMA_TORRE, 2, 160, 160, 150, 0.62 },
-    { "escalera", FORMA_TORRE, 2, 160, 140, 120, 0.55 },
-    { "pasillo", FORMA_TORRE, 2, 130, 120, 150, 0.58 },
-    { "boveda", FORMA_ANILLO, 2, 140, 130, 165, 0.55 },
-    { "umbral", FORMA_TORRE, 2, 170, 150, 120, 0.45 },
-    { "piedra", FORMA_CRISTAL, 2, 145, 140, 135, 0.32 },
-    { "roca", FORMA_CRISTAL, 2, 130, 125, 120, 0.4 },
-    { "reloj", FORMA_ANILLO, 3, 210, 190, 120, 0.36 },
-    { "espejo", FORMA_CRISTAL, 1, 190, 205, 220, 0.42 },
-    { "libro", FORMA_TORRE, 4, 190, 160, 110, 0.3 },
-    { "mesa", FORMA_TORRE, 2, 150, 110, 75, 0.32 },
-    { "silla", FORMA_TORRE, 2, 150, 110, 75, 0.3 },
-    { "vaso", FORMA_CRISTAL, 2, 180, 210, 220, 0.22 },
-    { "copa", FORMA_CRISTAL, 2, 200, 190, 140, 0.24 },
-    { "espada", FORMA_CRISTAL, 2, 200, 210, 220, 0.45 },
-    { "llave", FORMA_CRISTAL, 2, 215, 185, 90, 0.25 },
-    { "cruz", FORMA_TORRE, 4, 190, 170, 130, 0.45 },
-    { "tumba", FORMA_TORRE, 4, 110, 110, 120, 0.4 },
-    { "laberinto", FORMA_TORRE, 2, 120, 100, 150, 0.6 },
-    { "mar", FORMA_OLA, 0, 40, 110, 220, 0.62 },
-    { "ola", FORMA_OLA, 0, 55, 130, 225, 0.45 },
-    { "rio", FORMA_OLA, 0, 50, 140, 210, 0.5 },
-    { "agua", FORMA_OLA, 0, 60, 150, 220, 0.45 },
-    { "marea", FORMA_OLA, 0, 45, 120, 215, 0.58 },
-    { "lluvia", FORMA_OLA, 0, 110, 160, 220, 0.42 },
-    { "niebla", FORMA_NUBE, 1, 165, 175, 195, 0.55 },
-    { "humo", FORMA_NUBE, 1, 150, 150, 165, 0.48 },
-    { "viento", FORMA_OLA, 0, 170, 200, 220, 0.5 },
-    { "corriente", FORMA_OLA, 0, 60, 140, 210, 0.48 },
-    { "oceano", FORMA_OLA, 0, 30, 90, 200, 0.64 },
-    { "laguna", FORMA_OLA, 0, 50, 140, 170, 0.42 },
-    { "fuente", FORMA_OLA, 0, 80, 170, 210, 0.36 },
-    { "sangre", FORMA_OLA, 4, 190, 35, 50, 0.42 },
-    { "lagrima", FORMA_OLA, 4, 140, 180, 220, 0.24 },
-    { "llanto", FORMA_OLA, 4, 130, 160, 210, 0.32 },
-    { "luz", FORMA_LUZ, 1, 255, 225, 150, 0.34 },
-    { "sol", FORMA_LUZ, 1, 255, 190, 70, 0.4 },
-    { "estrella", FORMA_LUZ, 1, 235, 235, 205, 0.3 },
-    { "luna", FORMA_LUZ, 1, 220, 225, 235, 0.34 },
-    { "llama", FORMA_LUZ, 1, 255, 140, 55, 0.32 },
-    { "fuego", FORMA_LUZ, 1, 250, 110, 45, 0.38 },
-    { "lumbre", FORMA_LUZ, 1, 255, 150, 70, 0.3 },
-    { "color", FORMA_LUZ, 1, 230, 120, 190, 0.28 },
-    { "reflejo", FORMA_LUZ, 1, 180, 210, 235, 0.28 },
-    { "sombra", FORMA_NUBE, 4, 45, 35, 75, 0.5 },
-    { "brillo", FORMA_LUZ, 1, 240, 230, 180, 0.26 },
-    { "ceniza", FORMA_NUBE, 4, 140, 135, 130, 0.34 },
-    { "chispa", FORMA_LUZ, 1, 255, 200, 90, 0.18 },
-    { "faro", FORMA_LUZ, 1, 255, 235, 170, 0.36 },
-    { "arbol", FORMA_ARBOL, 2, 60, 150, 75, 0.52 },
-    { "flor", FORMA_ARBOL, 2, 225, 105, 160, 0.32 },
-    { "bosque", FORMA_ARBOL, 2, 45, 130, 70, 0.6 },
-    { "raiz", FORMA_ARBOL, 2, 120, 85, 55, 0.45 },
-    { "hoja", FORMA_ARBOL, 2, 85, 165, 80, 0.26 },
-    { "semilla", FORMA_ARBOL, 2, 160, 130, 80, 0.2 },
-    { "jardin", FORMA_ARBOL, 2, 70, 160, 90, 0.55 },
-    { "planta", FORMA_ARBOL, 2, 65, 150, 80, 0.34 },
-    { "rama", FORMA_ARBOL, 2, 115, 90, 65, 0.36 },
-    { "rosa", FORMA_ARBOL, 2, 230, 85, 125, 0.28 },
-    { "nube", FORMA_NUBE, 3, 180, 190, 210, 0.46 },
-    { "polvo", FORMA_NUBE, 2, 175, 160, 140, 0.42 },
-    { "arena", FORMA_NUBE, 2, 205, 185, 135, 0.46 },
-    { "alma", FORMA_NUBE, 4, 200, 185, 235, 0.36 },
-    { "sueno", FORMA_NUBE, 4, 150, 130, 220, 0.42 },
-    { "recuerdo", FORMA_NUBE, 3, 195, 170, 215, 0.4 },
-    { "palabra", FORMA_NUBE, 0, 220, 205, 170, 0.32 },
-    { "sonido", FORMA_ANILLO, 0, 170, 200, 235, 0.46 },
-    { "voz", FORMA_ANILLO, 0, 220, 190, 200, 0.34 },
-    { "verso", FORMA_NUBE, 4, 215, 195, 150, 0.34 },
-    { "poema", FORMA_NUBE, 4, 230, 200, 160, 0.42 },
-    { "canto", FORMA_ANILLO, 0, 225, 180, 140, 0.36 },
-    { "cancion", FORMA_ANILLO, 0, 220, 170, 155, 0.36 },
-    { "nombre", FORMA_NUBE, 0, 200, 195, 180, 0.3 },
-    { "silencio", FORMA_NUBE, 4, 90, 90, 125, 0.45 },
-    { "eco", FORMA_ANILLO, 0, 170, 180, 205, 0.36 },
-    { "muerte", FORMA_NUBE, 4, 70, 55, 95, 0.55 },
-    { "vida", FORMA_ARBOL, 4, 90, 185, 120, 0.46 },
-    { "tiempo", FORMA_ANILLO, 3, 190, 185, 150, 0.5 },
-    { "destino", FORMA_ANILLO, 3, 180, 150, 200, 0.46 },
-    { "memoria", FORMA_NUBE, 3, 170, 165, 205, 0.44 },
-    { "dolor", FORMA_OLA, 4, 180, 55, 70, 0.4 },
-    { "amor", FORMA_ANILLO, 4, 230, 95, 130, 0.4 },
-    { "miedo", FORMA_NUBE, 4, 70, 65, 110, 0.42 },
-    { "infinito", FORMA_ANILLO, 3, 205, 200, 235, 0.56 },
-    { "mundo", FORMA_ANILLO, 2, 80, 140, 210, 0.58 },
-    { "cielo", FORMA_ANILLO, 3, 100, 155, 230, 0.58 },
-    { "universo", FORMA_ANILLO, 2, 100, 90, 180, 0.64 },
-    { "circulo", FORMA_ANILLO, 2, 190, 180, 210, 0.42 },
-    { "rueda", FORMA_ANILLO, 3, 170, 150, 120, 0.36 },
-    { "eternidad", FORMA_ANILLO, 3, 200, 195, 235, 0.6 },
-    { "orbita", FORMA_ANILLO, 2, 170, 180, 220, 0.44 },
-    { "red", FORMA_ANILLO, 2, 150, 170, 190, 0.44 },
-    { "malla", FORMA_ANILLO, 2, 130, 170, 200, 0.44 },
-    { "cuerpo", FORMA_ANILLO, 4, 205, 155, 135, 0.48 },
-    { "corazon", FORMA_ANILLO, 4, 220, 65, 85, 0.32 },
-    { "ojo", FORMA_ANILLO, 1, 200, 205, 220, 0.22 },
-    { "mano", FORMA_ANILLO, 4, 210, 165, 140, 0.28 },
-    { "cristal", FORMA_CRISTAL, 2, 175, 210, 230, 0.38 },
-    { "prisma", FORMA_CRISTAL, 1, 195, 190, 235, 0.4 },
-    { "hielo", FORMA_CRISTAL, 1, 170, 215, 245, 0.42 },
-    { "diamante", FORMA_CRISTAL, 1, 210, 225, 240, 0.32 },
-    { "joya", FORMA_CRISTAL, 1, 240, 205, 130, 0.28 },
-    { "grieta", FORMA_CRISTAL, 2, 45, 40, 70, 0.5 },
-    { "vertice", FORMA_CRISTAL, 2, 180, 195, 220, 0.32 },
-    { "forma", FORMA_CRISTAL, 4, 190, 165, 210, 0.38 },
-    { NULL, -1, 0, 0, 0, 0, 0 }
-};
-
-static int forma_de(const char *p, int *dominio, double *r, double *g, double *b, double *tam) {
-    for (int i = 0; formas_nombres[i].forma >= 0; i++) {
-        if (strcmp(p, formas_nombres[i].nombre) == 0) {
-            *dominio = formas_nombres[i].dominio;
-            *r = formas_nombres[i].r; *g = formas_nombres[i].g; *b = formas_nombres[i].b;
-            *tam = formas_nombres[i].tam;
-            return formas_nombres[i].forma;
-        }
-    }
-    return -1;
-}
 
 static int agregar_palabra(Texto *t, const char *texto, const char *pleg, int clausula) {
     if (t->cantidad == t->capacidad) {
@@ -576,11 +442,13 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
             continue;
         }
         int categoria = 0;
+        int conocida = 0;
         char lema_pleg[80] = "";
         if (dic) {
             Morfema m;
             analizar_morfema(dic, p->texto, 1, 1, &m);
             if (m.conocida) {
+                conocida = 1;
                 if (strcmp(m.categoria, "Verbo") == 0) categoria = 1;
                 else if (strcmp(m.categoria, "Sustantivo") == 0) categoria = 2;
                 else if (strcmp(m.categoria, "Adjetivo") == 0) categoria = 3;
@@ -590,6 +458,10 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
                 construir_palabra((const unsigned char *)m.lema, strlen(m.lema), base, sizeof base,
                                    lema_pleg, sizeof lema_pleg);
             }
+        }
+        if (!conocida) {
+            p->tipo = PAL_DESCONOCIDA;
+            continue;
         }
         if (categoria == 5) {
             p->tipo = PAL_VACIA;
@@ -613,12 +485,6 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
             strcmp(p->pleg, "eterno") == 0 || strcmp(p->pleg, "eterna") == 0 ||
             strcmp(p->pleg, "inmenso") == 0 || strcmp(p->pleg, "inmensa") == 0) {
             p->tipo = PAL_ADJ;
-            continue;
-        }
-        double dr, dg, db, dtam;
-        int ddom;
-        if (forma_de(p->pleg, &ddom, &dr, &dg, &db, &dtam) >= 0) {
-            p->tipo = PAL_SUST;
             continue;
         }
         int accion = accion_de_verbo(p->pleg);
@@ -647,13 +513,36 @@ static void clasificar_palabras(Texto *t, const Diccionario *dic) {
             p->tipo = PAL_ADJ;
             continue;
         }
-        if (strcmp(p->pleg, "infinito") == 0 || strcmp(p->pleg, "eterno") == 0) { p->tipo = PAL_ADJ; continue; }
         p->tipo = PAL_SUST;
     }
 }
 
-static int forma_por_hash(uint64_t h) {
-    return (int)(h % FORMA_TOTAL);
+static double limitar_num(double v, double a, double b) {
+    if (v < a) return a;
+    if (v > b) return b;
+    return v;
+}
+
+static void color_hsv(double h, double s, double v, double *r, double *g, double *b) {
+    h = h - floor(h);
+    double sector = h * 6.0;
+    int i = (int)floor(sector);
+    double f = sector - i;
+    double p = v * (1.0 - s);
+    double q = v * (1.0 - s * f);
+    double t = v * (1.0 - s * (1.0 - f));
+    double rr = v, gg = t, bb = p;
+    switch (i % 6) {
+        case 0: rr = v; gg = t; bb = p; break;
+        case 1: rr = q; gg = v; bb = p; break;
+        case 2: rr = p; gg = v; bb = t; break;
+        case 3: rr = p; gg = q; bb = v; break;
+        case 4: rr = t; gg = p; bb = v; break;
+        default: rr = v; gg = p; bb = q; break;
+    }
+    *r = limitar_num(rr * 255.0, 0, 255);
+    *g = limitar_num(gg * 255.0, 0, 255);
+    *b = limitar_num(bb * 255.0, 0, 255);
 }
 
 static int buscar_entidad(Mundo *m, const char *pleg) {
@@ -678,39 +567,26 @@ static int crear_entidad(Mundo *m, const char *texto, const char *pleg, const Di
         analizar_morfema(dic, texto, 1, 1, &mf);
         snprintf(e->lema, sizeof e->lema, "%s", mf.lema[0] ? mf.lema : texto);
     } else snprintf(e->lema, sizeof e->lema, "%s", texto);
-    int dominio = -1;
-    double r = 0, g = 0, b = 0, tam = 0;
-    int forma = forma_de(pleg, &dominio, &r, &g, &b, &tam);
-    char base[80], plegado_base[80];
-    construir_palabra((const unsigned char *)e->lema, strlen(e->lema), base, sizeof base, plegado_base, sizeof plegado_base);
-    if (forma < 0 && dic) {
-        double r2, g2, b2, t2;
-        int d2;
-        forma = forma_de(base, &d2, &r2, &g2, &b2, &t2);
-        if (forma >= 0) { dominio = d2; r = r2; g = g2; b = b2; tam = t2; }
-    }
-    if (forma < 0) forma = forma_por_hash(h);
-    if (dominio < 0) dominio = (int)(h % 5);
-    if (tam <= 0) tam = 0.42;
-    if (r == 0 && g == 0 && b == 0) {
-        static const double paleta[8][3] = {
-            { 200, 90, 110 }, { 80, 160, 200 }, { 190, 175, 100 }, { 120, 190, 130 },
-            { 160, 120, 210 }, { 210, 150, 90 }, { 130, 160, 185 }, { 215, 200, 190 }
-        };
-        int k = (int)(h % 8);
-        r = paleta[k][0]; g = paleta[k][1]; b = paleta[k][2];
-    }
-    if (strcmp(pleg, "fuego") == 0 || strcmp(pleg, "sangre") == 0) { r = 235; g = 70; b = 45; }
-    e->forma = forma;
-    e->dominio = dominio;
+    double h1 = (double)((h >> 11) & 0xffff) / 65535.0;
+    double h2 = (double)((h >> 27) & 0xffff) / 65535.0;
+    double h3 = (double)((h >> 43) & 0x1fffff) / 2097151.0;
+    double r = 0, g = 0, b = 0;
+    color_hsv(h1, 0.5 + h2 * 0.45, 0.55 + h3 * 0.43, &r, &g, &b);
+    e->forma = (int)((h >> 5) % FORMA_TOTAL);
+    e->dominio = (int)((h >> 9) % 9);
     e->color[0] = r; e->color[1] = g; e->color[2] = b;
-    e->tam = tam * (0.85 + (double)((h >> 8) & 255) / 255.0 * 0.35);
-    e->x = 0.18 + (double)((h >> 16) & 1023) / 1023.0 * 0.64;
-    e->y = 0.34 + (double)((h >> 26) & 1023) / 1023.0 * 0.5;
-    e->z = 0.4 + (double)((h >> 40) & 255) / 255.0 * 0.6;
+    e->tam = 0.26 + h2 * 0.72;
+    e->x = 0.10 + ((double)((h >> 13) & 1023) / 1023.0) * 0.80;
+    e->y = 0.12 + ((double)((h >> 23) & 1023) / 1023.0) * 0.76;
+    e->z = 0.18 + ((double)((h >> 33) & 1023) / 1023.0) * 0.80;
     e->vida = 1.0;
-    e->carga = ((h >> 7) & 1) ? 1.0 : -1.0;
-    e->fase = (double)((h >> 3) & 255) / 255.0 * 6.283185307179586;
+    e->carga = ((double)((h >> 7) & 1023) / 1023.0) * 2.0 - 1.0;
+    e->fase = ((double)((h >> 3) & 1023) / 1023.0) * 6.283185307179586;
+    e->brillo = 0.45 + ((double)((h >> 41) & 1023) / 1023.0) * 1.25;
+    e->velocidad = 0.35 + ((double)((h >> 31) & 1023) / 1023.0) * 1.9;
+    e->caos = ((double)((h >> 19) & 1023) / 1023.0) * 1.6;
+    e->armonia = ((double)((h >> 29) & 1023) / 1023.0);
+    e->movimiento = 0.35 + ((double)((h >> 37) & 1023) / 1023.0) * 1.8;
     e->semilla = (int)(h & 0x7fffffff);
     return idx;
 }
@@ -721,29 +597,91 @@ static void aplicar_modificador(EntidadMundo *e, const char *p) {
         e->color[0] = r; e->color[1] = g; e->color[2] = b;
         return;
     }
-    if (strcmp(p, "oscuro") == 0 || strcmp(p, "oscura") == 0 || strcmp(p, "negro") == 0) {
-        e->color[0] *= 0.32; e->color[1] *= 0.32; e->color[2] *= 0.42;
+    if (strcmp(p, "oscuro") == 0 || strcmp(p, "oscura") == 0 || strcmp(p, "negro") == 0 ||
+        strcmp(p, "negra") == 0 || strcmp(p, "apagado") == 0 || strcmp(p, "apagada") == 0) {
+        e->color[0] *= 0.42; e->color[1] *= 0.42; e->color[2] *= 0.5;
+        e->brillo *= 0.55;
     } else if (strcmp(p, "claro") == 0 || strcmp(p, "clara") == 0 || strcmp(p, "brillante") == 0 ||
-               strcmp(p, "luminoso") == 0 || strcmp(p, "luminosa") == 0) {
+               strcmp(p, "brillantes") == 0 || strcmp(p, "luminoso") == 0 || strcmp(p, "luminosa") == 0) {
         e->color[0] = e->color[0] * 0.65 + 255 * 0.35;
-        e->color[1] = e->color[1] * 0.65 + 245 * 0.35;
-        e->color[2] = e->color[2] * 0.65 + 215 * 0.35;
-    } else if (strcmp(p, "grande") == 0 || strcmp(p, "inmenso") == 0 || strcmp(p, "inmensa") == 0 ||
-               strcmp(p, "enorme") == 0 || strcmp(p, "gigante") == 0) {
+        e->color[1] = e->color[1] * 0.65 + 255 * 0.35;
+        e->color[2] = e->color[2] * 0.65 + 255 * 0.35;
+        e->brillo *= 1.55;
+    } else if (strcmp(p, "grande") == 0 || strcmp(p, "grandes") == 0 || strcmp(p, "inmenso") == 0 ||
+               strcmp(p, "inmensa") == 0 || strcmp(p, "enorme") == 0 || strcmp(p, "gigante") == 0) {
         e->tam *= 1.55;
-    } else if (strcmp(p, "pequeno") == 0 || strcmp(p, "pequena") == 0 || strcmp(p, "minusculo") == 0) {
+        e->movimiento *= 0.85;
+    } else if (strcmp(p, "pequeno") == 0 || strcmp(p, "pequena") == 0 || strcmp(p, "minusculo") == 0 ||
+               strcmp(p, "minuscula") == 0 || strcmp(p, "diminuto") == 0 || strcmp(p, "diminuta") == 0) {
         e->tam *= 0.58;
+        e->velocidad *= 1.2;
     } else if (strcmp(p, "infinito") == 0 || strcmp(p, "infinita") == 0 || strcmp(p, "eterno") == 0 ||
                strcmp(p, "eterna") == 0) {
         e->tam *= 1.18;
+        e->armonia = 0.5 + e->armonia * 0.5;
     } else if (strcmp(p, "profundo") == 0 || strcmp(p, "profunda") == 0) {
         e->y = e->y * 0.5 + 0.42;
         e->tam *= 1.12;
+        e->caos *= 0.85;
     } else if (strcmp(p, "alto") == 0 || strcmp(p, "alta") == 0) {
         e->tam *= 1.22;
+        e->y = e->y * 0.65 + 0.22;
+    } else if (strcmp(p, "lento") == 0 || strcmp(p, "lenta") == 0 || strcmp(p, "lentos") == 0 ||
+               strcmp(p, "despacio") == 0 || strcmp(p, "suave") == 0 || strcmp(p, "suaves") == 0) {
+        e->velocidad *= 0.45;
+        e->movimiento *= 0.6;
+    } else if (strcmp(p, "rapido") == 0 || strcmp(p, "rapida") == 0 || strcmp(p, "veloz") == 0 ||
+               strcmp(p, "presto") == 0 || strcmp(p, "acelerado") == 0 || strcmp(p, "acelerada") == 0) {
+        e->velocidad *= 1.85;
+        e->movimiento *= 1.35;
+    } else if (strcmp(p, "caotico") == 0 || strcmp(p, "caotica") == 0 || strcmp(p, "salvaje") == 0 ||
+               strcmp(p, "salvajes") == 0 || strcmp(p, "voraz") == 0) {
+        e->caos *= 1.7;
+        e->velocidad *= 1.25;
+        e->brillo *= 1.15;
+    } else if (strcmp(p, "armonico") == 0 || strcmp(p, "armonica") == 0 || strcmp(p, "sereno") == 0 ||
+               strcmp(p, "serena") == 0 || strcmp(p, "ordenado") == 0 || strcmp(p, "ordenada") == 0) {
+        e->caos *= 0.45;
+        e->armonia = 0.5 + e->armonia * 0.5;
+    } else if (strcmp(p, "estatico") == 0 || strcmp(p, "estatica") == 0 || strcmp(p, "inmovil") == 0 ||
+               strcmp(p, "quieto") == 0 || strcmp(p, "quieta") == 0) {
+        e->movimiento *= 0.2;
+        e->velocidad *= 0.35;
+        e->caos *= 0.4;
+    } else if (strcmp(p, "vivo") == 0 || strcmp(p, "viva") == 0 || strcmp(p, "dinamico") == 0 ||
+               strcmp(p, "dinamica") == 0 || strcmp(p, "vibrante") == 0) {
+        e->movimiento *= 1.55;
+        e->velocidad *= 1.3;
+        e->brillo *= 1.2;
+    } else if (strcmp(p, "intenso") == 0 || strcmp(p, "intensa") == 0) {
+        e->brillo *= 1.45;
+        e->caos *= 1.2;
+        e->movimiento *= 1.2;
+    } else if (strcmp(p, "tenue") == 0 || strcmp(p, "tenues") == 0 || strcmp(p, "opaco") == 0 ||
+               strcmp(p, "opaca") == 0 || strcmp(p, "transparente") == 0 || strcmp(p, "sutil") == 0) {
+        e->brillo *= 0.65;
+        e->color[0] *= 0.75; e->color[1] *= 0.75; e->color[2] *= 0.75;
+    } else if (strcmp(p, "denso") == 0 || strcmp(p, "densa") == 0 || strcmp(p, "densos") == 0 ||
+               strcmp(p, "densas") == 0) {
+        e->caos *= 1.25;
+        e->tam *= 1.08;
+    } else if (strcmp(p, "frio") == 0 || strcmp(p, "fria") == 0 || strcmp(p, "frias") == 0 ||
+               strcmp(p, "frios") == 0) {
+        e->color[0] *= 0.72; e->color[2] = e->color[2] * 0.7 + 70;
+        e->velocidad *= 0.85;
+    } else if (strcmp(p, "calido") == 0 || strcmp(p, "calida") == 0 || strcmp(p, "calidos") == 0 ||
+               strcmp(p, "calidas") == 0) {
+        e->color[0] = e->color[0] * 0.7 + 75; e->color[2] *= 0.72;
+        e->brillo *= 1.1;
     }
-    if (e->tam < 0.05) e->tam = 0.05;
-    if (e->tam > 3.0) e->tam = 3.0;
+    e->tam = limitar_num(e->tam, 0.05, 3.0);
+    e->brillo = limitar_num(e->brillo, 0.12, 4.0);
+    e->velocidad = limitar_num(e->velocidad, 0.08, 6.0);
+    e->caos = limitar_num(e->caos, 0.0, 4.0);
+    e->armonia = limitar_num(e->armonia, 0.0, 1.0);
+    e->movimiento = limitar_num(e->movimiento, 0.05, 4.0);
+    e->x = limitar_num(e->x, 0.04, 0.96);
+    e->y = limitar_num(e->y, 0.06, 0.94);
 }
 
 static void registrar_regla(Mundo *m, int accion, int entidad, int objetivo, int causa_de,
@@ -785,9 +723,11 @@ static void construir_hash(Mundo *m, Buffer *salida) {
     buffer_agregar(salida, linea, strlen(linea));
     for (int i = 0; i < m->cantidad_entidades; i++) {
         const EntidadMundo *e = &m->entidades[i];
-        snprintf(linea, sizeof linea, "E %d %s %s %d %d %.6f %.6f %.6f %.6f %.3f %.3f %.3f %.3f %.3f %d\n",
-                 i, e->palabra, e->lema, e->forma, e->dominio, e->x, e->y, e->z, e->tam,
-                 e->color[0], e->color[1], e->color[2], e->vida, e->fase, e->semilla);
+        snprintf(linea, sizeof linea,
+                 "E %d %s %s %d %d %.6f %.6f %.6f %.6f %.6f %.3f %.3f %.3f %.3f %.5f %.5f %.5f %.5f %.5f %d\n",
+                 i, e->palabra, e->lema, e->forma, e->dominio, e->x, e->y, e->z, e->tam, e->brillo,
+                 e->color[0], e->color[1], e->color[2], e->vida, e->velocidad, e->caos, e->armonia,
+                 e->movimiento, e->fase, e->semilla);
         buffer_agregar(salida, linea, strlen(linea));
     }
     for (int i = 0; i < m->cantidad_reglas; i++) {
@@ -845,7 +785,6 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
     for (int i = 0; i < t.cantidad; i++) ent_de_pal[i] = -1;
     int ultimo_sujeto = -1;
     int ultima_regla = -1;
-    int regla_por_clausula = 0;
     int cursor_clausula = 0;
     for (int c = 0; c < t.clausulas; c++) {
         while (cursor_clausula < t.cantidad && t.datos[cursor_clausula].clausula < c) cursor_clausula++;
@@ -913,7 +852,6 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
                 for (int j = inicio; j < fin; j++) {
                     if (t.datos[j].tipo == PAL_VERBO && t.datos[j].accion == ACC_CAUSAR) {
                         hay_culpable = 1;
-                        t.datos[j].accion = ACC_CAUSAR;
                     }
                 }
                 if (hay_culpable && sujeto >= 0) {
@@ -924,10 +862,10 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
                     for (int k = 0; k < m->cantidad_reglas; k++) {
                         if (m->reglas[k].entidad == sujeto && m->reglas[k].accion != ACC_CAUSAR && m->reglas[k].accion != ACC_SER) ya = 1;
                     }
-                    if (!ya && m->entidades[sujeto].forma == FORMA_OLA)
-                        registrar_regla(m, ACC_ONDULAR, sujeto, -1, -1, 1.1 * velocidad, extension, 90 + (int)(h % 160));
-                    if (!ya && m->entidades[sujeto].forma == FORMA_LUZ)
-                        registrar_regla(m, ACC_BRILLAR, sujeto, -1, -1, 1.1 * velocidad, extension, 220 + (int)(h % 220));
+                    if (!ya) {
+                        int extra = 1 + (int)((unsigned)m->entidades[sujeto].semilla % (unsigned)(ACC_SER - 1));
+                        registrar_regla(m, extra, sujeto, -1, -1, 1.1 * velocidad, extension, 120 + (int)(h % 220));
+                    }
                     if (m->cantidad_reglas > 0) ultima_regla = m->cantidad_reglas - 1;
                 }
                 continue;
@@ -958,7 +896,6 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
             registrar_regla(m, accion, sujeto, objetivo, -1, fuerza, extension, frec);
             ultima_regla = m->cantidad_reglas - 1;
             ultimo_sujeto = sujeto;
-            regla_por_clausula++;
         }
         for (int i = inicio; i < fin; i++) {
             Palabra *p = &t.datos[i];
@@ -971,25 +908,18 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
                     if (!ya) {
                         uint64_t h = fnv64((const unsigned char *)m->entidades[sujeto].palabra, strlen(m->entidades[sujeto].palabra));
                         registrar_regla(m, ACC_CAUSAR, sujeto, ultimo_sujeto, ultima_regla, velocidad, extension, 120 + (int)(h % 200));
-                        if (m->entidades[sujeto].forma == FORMA_OLA)
-                            registrar_regla(m, ACC_ONDULAR, sujeto, -1, -1, velocidad, extension, 100 + (int)(h % 140));
+                        int extra = 1 + (int)((unsigned)m->entidades[sujeto].semilla % (unsigned)(ACC_SER - 1));
+                        registrar_regla(m, extra, sujeto, -1, -1, velocidad, extension, 100 + (int)(h % 140));
                         ultima_regla = m->cantidad_reglas - 1;
                     }
                 }
             }
         }
-        (void)regla_por_clausula;
-    }
-    if (m->cantidad_entidades == 0) {
-        crear_entidad(m, "voz", "voz", dic);
     }
     if (m->cantidad_reglas == 0) {
         for (int i = 0; i < m->cantidad_entidades; i++) {
             EntidadMundo *e = &m->entidades[i];
-            int accion = e->forma == FORMA_OLA ? ACC_ONDULAR :
-                         e->forma == FORMA_LUZ ? ACC_BRILLAR :
-                         e->forma == FORMA_ARBOL ? ACC_NACER :
-                         e->forma == FORMA_NUBE ? ACC_MOVER : ACC_TRANSFORMAR;
+            int accion = 1 + (int)((unsigned)e->semilla % (unsigned)(ACC_SER - 1));
             registrar_regla(m, accion, i, -1, -1, 1.0, 1.0, 140 + (e->semilla % 260));
         }
     }
@@ -998,9 +928,7 @@ int analizar_mundo(const unsigned char *datos, size_t largo, const Diccionario *
         for (int k = 0; k < m->cantidad_reglas; k++) if (m->reglas[k].entidad == i) tiene = 1;
         if (!tiene) {
             EntidadMundo *e = &m->entidades[i];
-            int accion = e->forma == FORMA_OLA ? ACC_ONDULAR :
-                         e->forma == FORMA_LUZ ? ACC_BRILLAR :
-                         e->forma == FORMA_ARBOL ? ACC_NACER : ACC_MOVER;
+            int accion = 1 + (int)((unsigned)e->semilla % (unsigned)(ACC_SER - 1));
             registrar_regla(m, accion, i, -1, -1, 0.8, 1.0, 140 + (e->semilla % 220));
         }
     }
@@ -1049,9 +977,14 @@ int deserializar_mundo(const unsigned char *datos, size_t largo, Mundo *m) {
         if (e->forma < 0 || e->forma >= FORMA_TOTAL) return -1;
         if (e->dominio < 0 || e->dominio > 8) return -1;
         if (!isfinite(e->x) || !isfinite(e->y) || !isfinite(e->z) || !isfinite(e->tam) ||
-            !isfinite(e->vida) || !isfinite(e->carga) || !isfinite(e->fase)) return -1;
+            !isfinite(e->vida) || !isfinite(e->carga) || !isfinite(e->fase) ||
+            !isfinite(e->brillo) || !isfinite(e->velocidad) || !isfinite(e->caos) ||
+            !isfinite(e->armonia) || !isfinite(e->movimiento)) return -1;
         if (e->x < -2 || e->x > 2 || e->y < -2 || e->y > 2 || e->z < -2 || e->z > 2) return -1;
         if (e->tam <= 0 || e->tam > 8) return -1;
+        if (e->brillo < 0 || e->brillo > 8 || e->velocidad < 0 || e->velocidad > 16 ||
+            e->caos < 0 || e->caos > 8 || e->armonia < 0 || e->armonia > 1 ||
+            e->movimiento < 0 || e->movimiento > 8) return -1;
         for (int c = 0; c < 3; c++) {
             if (!isfinite(e->color[c]) || e->color[c] < 0 || e->color[c] > 300) return -1;
         }
@@ -1071,8 +1004,8 @@ int deserializar_mundo(const unsigned char *datos, size_t largo, Mundo *m) {
 }
 
 static const char *nombre_forma(int f) {
-    static const char *nombres[] = { "torre", "ola", "luz", "arbol", "nube", "anillo", "cristal" };
-    if (f < 0 || f >= FORMA_TOTAL) return "forma";
+    static const char *nombres[] = { "gen0", "gen1", "gen2", "gen3", "gen4", "gen5", "gen6" };
+    if (f < 0 || f >= FORMA_TOTAL) return "gen";
     return nombres[f];
 }
 

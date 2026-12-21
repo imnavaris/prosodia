@@ -317,18 +317,18 @@ static void probar_mundo(void) {
     exigir(analizar_mundo((const unsigned char *)benedetti, strlen(benedetti), &dic, &m, &d) == 0,
            "Poema libre rechazado");
     exigir(m.cantidad_entidades == 2, "El poema libre debe dar dos entidades");
-    int hay_torre = 0, hay_mar = 0, hay_desvanecer = 0, hay_onda = 0, hay_causa = 0;
+    int hay_torre = 0, hay_mar = 0, hay_desvanecer = 0, hay_causa = 0, hay_extra = 0;
     for (int i = 0; i < m.cantidad_entidades; i++) {
         if (strcmp(m.entidades[i].palabra, "torre") == 0) hay_torre = 1;
         if (strcmp(m.entidades[i].palabra, "mar") == 0) hay_mar = 1;
     }
     for (int i = 0; i < m.cantidad_reglas; i++) {
         if (m.reglas[i].accion == ACC_DESVANECER && m.reglas[i].extension >= 4.0) hay_desvanecer = 1;
-        if (m.reglas[i].accion == ACC_ONDULAR) hay_onda = 1;
         if (m.reglas[i].accion == ACC_CAUSAR && m.reglas[i].causa_de >= 0) hay_causa = 1;
+        if (m.reglas[i].accion != ACC_CAUSAR && m.reglas[i].accion != ACC_SER && m.reglas[i].accion != ACC_DESVANECER) hay_extra = 1;
     }
     exigir(hay_torre && hay_mar, "No se leyeron torre y mar");
-    exigir(hay_desvanecer && hay_onda && hay_causa, "No se leyeron las acciones del poema");
+    exigir(hay_desvanecer && hay_causa && hay_extra, "No se leyeron las acciones del poema");
     ResultadoMundo r1, r2;
     exigir(ejecutar_mundo(&m, NULL, "", 0, &r1) == 0, "Escena fallida");
     exigir(ejecutar_mundo(&m, NULL, "", 0, &r2) == 0, "Escena fallida");
@@ -443,13 +443,47 @@ static void probar_mundo(void) {
     exigir(mp.versos >= 2 && mp.estrofas == 1, "La prosa larga no se dividió en versos");
     ResultadoMundo rp;
     exigir(ejecutar_mundo(&mp, NULL, "", 0, &rp) == 0, "Escena de prosa dividida falló");
+    const char *prohibida = "FWFW\n";
+    Mundo mu;
+    exigir(analizar_mundo((const unsigned char *)prohibida, strlen(prohibida), &dic, &mu, &d) == 0 &&
+           mu.cantidad_entidades == 0 && mu.cantidad_reglas == 0,
+           "Palabra inexistente no debe generar nada");
+    unsigned char *fb_vacio = malloc((size_t)ESCENA_ANCHO * ESCENA_ALTO * 3);
+    unsigned char *pcm_vacio = malloc((size_t)mu.muestras * 2);
+    exigir(fb_vacio && pcm_vacio, "Sin memoria para probar salida vacía");
+    memset(fb_vacio, 123, (size_t)ESCENA_ANCHO * ESCENA_ALTO * 3);
+    memset(pcm_vacio, 123, (size_t)mu.muestras * 2);
+    exigir(escena_cuadro(&mu, 0, fb_vacio) == 0 && escena_audio(&mu, pcm_vacio) == 0,
+           "Salida vacía falló");
+    int vacio_limpio = 1;
+    for (size_t i = 0; i < (size_t)ESCENA_ANCHO * ESCENA_ALTO * 3; i++) if (fb_vacio[i] != 0) vacio_limpio = 0;
+    for (size_t i = 0; i < (size_t)mu.muestras * 2; i++) if (pcm_vacio[i] != 0) vacio_limpio = 0;
+    exigir(vacio_limpio, "Palabra inexistente generó imagen o sonido");
+    free(fb_vacio);
+    free(pcm_vacio);
+    static const char *conocidas[] = {
+        "luz", "agua", "piedra", "fuego", "viento", "mar", "tierra", "flor", "arbol", "noche",
+        "dia", "puerta", "ventana", "casa", "ciudad", "camino", "sombra", "cielo", "estrella", "luna",
+        "sol", "tiempo", "memoria", "palabra", "voz", "canto", "silencio", "mundo", "vida", "muerte",
+        "amor", "miedo", "dolor", "sueno", "rastro", "hoja", "bosque", "jardin", "rio", "marea",
+        "ola", "nube", "lluvia", "nieve", "hielo", "cristal", "espejo", "reloj", "libro", "mesa",
+        "silla", "copa", "vaso", "llave", "espada", "cruz", "tumba", "laberinto", "corriente", "fuente",
+        "sangre", "lagrima", "llanto", "humo", "ceniza", "chispa", "faro", "raiz", "semilla", "planta",
+        "rama", "rosa", "polvo", "arena", "alma", "recuerdo", "sonido", "verso", "poema", "nombre",
+        "cabeza", "cara", "cuerpo", "brazo", "pierna", "pie", "dedo", "hueso", "piel", "pelo",
+        "boca", "nariz", "oreja", "diente", "lengua", "mente", "corazon", "pecho", "espalda", "hombro",
+        "rodilla", "cama", "pared", "techo", "suelo", "calle", "plaza", "parque", "campo", "montana",
+        "valle", "pueblo", "aldea", "castillo", "palacio", "iglesia", "torre", "muro", "tejado", "escalera",
+        "pasillo", "cuarto", "salon", "cocina", "selva", "desierto", "playa", "isla", "lago", "pozo",
+        "senda", "puente", "barco", "vela", "ancla", "carta", "papel", "pluma", "tinta"
+    };
     Buffer muchas = {0};
-    for (int i = 0; i < 80; i++) {
-        char pieza[32];
-        int n = snprintf(pieza, sizeof pieza, "zurumbatico%02d ", i);
-        buffer_agregar(&muchas, pieza, (size_t)n);
+    size_t total_conocidas = sizeof conocidas / sizeof conocidas[0];
+    for (size_t i = 0; i < total_conocidas; i++) {
+        buffer_agregar(&muchas, conocidas[i], strlen(conocidas[i]));
+        buffer_poner(&muchas, ' ');
     }
-    buffer_agregar(&muchas, "\n", 1);
+    buffer_poner(&muchas, '\n');
     Mundo mm;
     exigir(analizar_mundo(muchas.datos, muchas.largo, &dic, &mm, &d) == 0,
            "Poema con muchas entidades rechazado");

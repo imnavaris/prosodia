@@ -9,12 +9,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static uint64_t fnv64(const unsigned char *datos, size_t largo) {
-    uint64_t h = 1469598103934665603ULL;
-    for (size_t i = 0; i < largo; i++) { h ^= datos[i]; h *= 1099511628211ULL; }
-    return h;
-}
-
 static int decodificar(const unsigned char *s, size_t largo, size_t *pos, uint32_t *cp) {
     if (*pos >= largo) return 0;
     unsigned char a = s[*pos];
@@ -33,28 +27,6 @@ static int decodificar(const unsigned char *s, size_t largo, size_t *pos, uint32
     *cp = valor;
     *pos += (size_t)extra + 1;
     return 1;
-}
-
-static uint32_t minuscula_cp(uint32_t cp) {
-    if (cp >= 'A' && cp <= 'Z') return cp + 32;
-    switch (cp) {
-        case 0xc1: return 0xe1;
-        case 0xc9: return 0xe9;
-        case 0xcd: return 0xed;
-        case 0xd3: return 0xf3;
-        case 0xda: return 0xfa;
-        case 0xdc: return 0xfc;
-        case 0xd1: return 0xf1;
-        default: return cp;
-    }
-}
-
-static int es_letra_cp(uint32_t cp) {
-    if (cp >= 'a' && cp <= 'z') return 1;
-    if (cp >= 'A' && cp <= 'Z') return 1;
-    return cp == 0xf1 || cp == 0xd1 || cp == 0xe1 || cp == 0xe9 || cp == 0xed || cp == 0xf3 ||
-           cp == 0xfa || cp == 0xfc || cp == 0xc1 || cp == 0xc9 || cp == 0xcd || cp == 0xd3 ||
-           cp == 0xda || cp == 0xdc;
 }
 
 static int es_vocal_cp(uint32_t cp) {
@@ -76,7 +48,7 @@ int silabear(const char *palabra, int *silabas_salida, int *tonica_salida) {
     for (size_t i = 0; i < largo && ncrudos < 256;) {
         uint32_t cp;
         if (decodificar((const unsigned char *)palabra, largo, &i, &cp) <= 0) break;
-        crudos[ncrudos++] = minuscula_cp(cp);
+        crudos[ncrudos++] = cp_minuscula(cp);
     }
     uint32_t filtrados[256]; size_t n = 0;
     for (size_t i = 0; i < ncrudos; i++) {
@@ -116,28 +88,12 @@ int silabear(const char *palabra, int *silabas_salida, int *tonica_salida) {
     return silabas;
 }
 
-static char plegar_byte(uint32_t cp) {
-    cp = minuscula_cp(cp);
-    if (cp >= 'a' && cp <= 'z') return (char)cp;
-    if (cp >= '0' && cp <= '9') return (char)cp;
-    switch (cp) {
-        case 0xe1: case 0xe0: case 0xe2: case 0xe4: case 0xe3: return 'a';
-        case 0xe9: case 0xe8: case 0xea: case 0xeb: return 'e';
-        case 0xed: case 0xec: case 0xee: case 0xef: return 'i';
-        case 0xf3: case 0xf2: case 0xf4: case 0xf6: case 0xf5: return 'o';
-        case 0xfa: case 0xf9: case 0xfb: case 0xfc: case 0xfd: return 'u';
-        case 0xf1: return 'n';
-        case 0xe7: return 'c';
-        default: return ' ';
-    }
-}
-
 static void plegar_texto(const char *entrada, char *salida, size_t cap) {
     size_t n = strlen(entrada), i = 0, o = 0;
     while (i < n) {
         uint32_t cp;
         if (decodificar((const unsigned char *)entrada, n, &i, &cp) <= 0) break;
-        char c = plegar_byte(cp);
+        char c = cp_plegar(cp);
         if (c != ' ' && o + 1 < cap) salida[o++] = c;
     }
     salida[o] = 0;
@@ -252,5 +208,4 @@ void analizar_morfema(const Diccionario *d, const char *palabra, int linea, int 
         strcpy(m->tiempo, "Presente");
         strcpy(m->modo, "Indicativo");
     }
-    (void)es_letra_cp;
 }

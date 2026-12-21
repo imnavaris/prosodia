@@ -29,6 +29,11 @@ typedef struct {
     double vida;
     double carga;
     double fase;
+    double brillo;
+    double velocidad;
+    double caos;
+    double armonia;
+    double movimiento;
     int semilla;
 } EntidadMundo;
 
@@ -73,7 +78,9 @@ int importar_c_a_poema(const unsigned char *datos, size_t largo, Buffer *poema, 
 int serializar_mundo(const Mundo *m, Buffer *salida);
 int deserializar_mundo(const unsigned char *datos, size_t largo, Mundo *m);
 int escena_cuadro(const Mundo *m, int cuadro, unsigned char *fb);
+int escena_cuadro_tiempo(const Mundo *m, double t, unsigned char *fb);
 int escena_audio(const Mundo *m, unsigned char *pcm);
+int escena_audio_tramo(const Mundo *m, unsigned char *pcm, int muestras, double inicio);
 extern const int ESCENA_ANCHO;
 extern const int ESCENA_ALTO;
 

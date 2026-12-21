@@ -151,7 +151,6 @@ static void nombre_desde_ruta(const char *ruta, char *destino, size_t cap) {
 
 static int ejecutar_huella_prosodia(const char *raiz, const Mundo *m, Buffer *salida) {
     Buffer guion = {0};
-    uint64_t h = 1469598103934665603ULL;
     for (int i = 0; i < m->cantidad_entidades; i++) {
         const EntidadMundo *e = &m->entidades[i];
         uint64_t v = (uint64_t)e->semilla ^ (uint64_t)(e->forma * 131 + e->dominio * 17);
@@ -160,7 +159,6 @@ static int ejecutar_huella_prosodia(const char *raiz, const Mundo *m, Buffer *sa
             buffer_poner(&guion, op);
         }
         buffer_poner(&guion, 4);
-        h ^= (uint64_t)e->semilla + (uint64_t)i;
     }
     for (int i = 0; i < m->cantidad_reglas; i++) {
         const ReglaMundo *r = &m->reglas[i];
@@ -169,7 +167,6 @@ static int ejecutar_huella_prosodia(const char *raiz, const Mundo *m, Buffer *sa
         buffer_poner(&guion, (unsigned char)(1 + ((v >> 7) % 3)));
         buffer_poner(&guion, 3);
         buffer_poner(&guion, 4);
-        h ^= v;
     }
     if (guion.largo == 0) buffer_poner(&guion, 4);
     buffer_poner(&guion, '\n');
@@ -181,7 +178,6 @@ static int ejecutar_huella_prosodia(const char *raiz, const Mundo *m, Buffer *sa
     buffer_liberar(&err);
     buffer_liberar(&guion);
     if (fallo || estado != 0) return -1;
-    (void)h;
     return 0;
 }
 
