@@ -58,34 +58,34 @@ No hay cifras en la fuente. Todo número se escribe en letras (`nueve`, `diez`, 
 | `la voz del aliento` | toda la entrada restante como voz |
 | un nombre ligado | valor ligado a ese nombre |
 | un nombre no ligado | nominal nuevo con identidad por sus octetos |
-| `el abrazo de un tesoro con otro tesoro` | lo que ambos reúnen en uno |
-| `lo que queda de un tesoro sin otro tesoro` | lo que sobrevive al despojo |
-| `un tesoro repetido otro tesoro veces` | lo que nace de repetir la magnitud |
-| `un tesoro repartido entre otro tesoro` | la parte que toca a cada uno; repartir entre la nada da nada |
-| `el resto que deja un tesoro al repartirse entre otro tesoro` | lo que sobra del reparto; repartir entre la nada da nada |
-| `un tesoro frente a otro tesoro` | comparación: antes, igual o después |
-| `un tesoro es otro tesoro` | cierto si son lo mismo, si no nada |
-| `un tesoro no es otro tesoro` | cierto si difieren, si no nada |
-| `la longitud de una voz` | cuenta de octetos de la voz |
-| `una voz nace en otra voz` | cierto si la segunda abre la primera |
-| `lo que queda de una voz tras otra voz` | resto después del comienzo; vacío si no abre |
-| `el trozo de una voz desde un origen hasta un final` | trozo de la voz |
-| `la cifra que guarda una voz` | número decimal inicial de la voz; la nada si no hay |
-| `una voz seguida de otra voz` | voces unidas en una sola |
+| `el abrazo de la primera cifra con la segunda cifra` | lo que ambos reúnen en uno |
+| `lo que queda de la primera cifra sin la segunda cifra` | lo que sobrevive al despojo |
+| `la estrella repetida dos veces` | lo que nace de repetir la magnitud |
+| `el pan repartido entre tres bocas` | la parte que toca a cada uno; repartir entre la nada da nada |
+| `el resto que deja el pan al repartirse entre tres bocas` | lo que sobra del reparto; repartir entre la nada da nada |
+| `la luna frente al sol` | comparación: antes, igual o después |
+| `el rumbo es la voz «reúne»` | cierto si son lo mismo, si no nada |
+| `el rumbo no es la nada` | cierto si difieren, si no nada |
+| `la longitud de la canción` | cuenta de octetos de la voz |
+| `la canción nace en el prefijo` | cierto si el prefijo abre la canción |
+| `lo que queda de la canción tras el prefijo` | resto después del comienzo; vacío si no abre |
+| `el trozo de la canción desde el comienzo hasta el final` | trozo de la voz |
+| `la cifra que guarda la canción` | número decimal inicial de la voz; la nada si no hay |
+| `la canción seguida del eco` | voces unidas en una sola |
 | `el coro vacío` | colección vacía |
-| `el coro de un tesoro, otro tesoro y aquel tesoro` | colección con esos valores |
-| `el tesoro que habita en un coro en el lugar de un número` | valor del coro o de la voz; fuera de rango da neutro |
-| `la cuenta de un coro` | cantidad de elementos |
-| `los versos que guarda una voz` | colección de versos de la voz |
-| `las letras que guarda una voz` | colección de letras de la voz |
+| `el coro de la luna, el sol y la estrella` | colección con esos valores |
+| `el recuerdo que habita en el coro en el lugar del número dos` | valor del coro o de la voz; fuera de rango da neutro |
+| `la cuenta del coro` | cantidad de elementos |
+| `los versos que guarda la canción` | colección de versos de la voz |
+| `las letras que guarda la canción` | colección de letras de la voz |
 | `el libro vacío` | memoria por nombre vacía |
-| `lo que guarda un libro bajo un nombre` | valor asociado a ese nombre; si falta, neutro |
+| `lo que guarda el libro bajo el nombre` | valor asociado a ese nombre; si falta, neutro |
 | `el canto vacío` | canto (secuencia de octetos) vacío |
 | `el canto de mi sombra` | canto con los octetos del ejecutable propio |
-| `el canto de una voz` | canto con los octetos de la voz |
-| `la cuenta de octetos de un canto` | cantidad de octetos del canto |
-| `el octeto que habita en un canto en el lugar de un número` | octeto del canto; fuera de rango da nada |
-| `el eco de un nombre con un tesoro y otro tesoro` | resultado de invocar ese eco con argumentos |
+| `el canto de la canción` | canto con los octetos de la voz |
+| `la cuenta de octetos del canto` | cantidad de octetos del canto |
+| `el octeto que habita en el canto en el lugar del número dos` | octeto del canto; fuera de rango da nada |
+| `el eco del camino con la luna y el sol` | resultado de invocar ese eco con argumentos |
 
 Precedencia: la repetición y el reparto ligan más que el abrazo y el despojo; los paréntesis `( ... )` agrupan. El empate se resuelve de izquierda a derecha. La comparación liga menos que la aritmética.
 
@@ -93,18 +93,18 @@ Precedencia: la repetición y el reparto ligan más que el abrazo y el despojo; 
 
 | Forma poética | Efecto |
 | --- | --- |
-| `un nombre vale una expresión.` | liga o reemplaza el nombre con el valor |
+| `el nombre vale una expresión.` | liga o reemplaza el nombre con el valor |
 | `Proclamo una expresión.` | escribe el valor sin salto; número decimal o voz |
-| `Dejo la voz una expresión.` | escribe la voz sin salto |
-| `Dejo la letra una expresión.` | escribe el octeto como letra |
+| `Dejo la voz de una expresión.` | escribe la voz sin salto |
+| `Dejo la letra de una expresión.` | escribe el octeto como letra |
 | `Trazo un silencio.` | escribe salto de línea |
-| `Sumo una expresión al coro de un nombre.` | agrega al final de la colección |
-| `Anoto una expresión en el libro de un nombre bajo un nombre.` | guarda valor bajo ese nombre |
-| `Sumo el octeto de una expresión al canto de un nombre.` | agrega un octeto |
-| `Sumo la voz de una expresión al canto de un nombre.` | agrega los octetos de una voz |
-| `Sumo el canto de una expresión al canto de un nombre.` | agrega los octetos de otro canto |
-| `Recorto el canto de un nombre hasta una expresión.` | deja los primeros octetos indicados |
-| `Vierto el canto de un nombre en el aliento.` | escribe todos sus octetos en la salida |
+| `Sumo una expresión al coro del nombre.` | agrega al final de la colección |
+| `Anoto una expresión en el libro del nombre bajo el nombre.` | guarda valor bajo ese nombre |
+| `Sumo el octeto de una expresión al canto del nombre.` | agrega un octeto |
+| `Sumo la voz de una expresión al canto del nombre.` | agrega los octetos de una voz |
+| `Sumo el canto de una expresión al canto del nombre.` | agrega los octetos de otro canto |
+| `Recorto el canto del nombre hasta una expresión.` | deja los primeros octetos indicados |
+| `Vierto el canto del nombre en el aliento.` | escribe todos sus octetos en la salida |
 | `Devuelvo una expresión.` | termina el eco actual con ese valor |
 | `Fin.` | termina el poema con código 0 |
 
@@ -114,13 +114,13 @@ Precedencia: la repetición y el reparto ligan más que el abrazo y el despojo; 
 
 | Forma poética | Efecto |
 | --- | --- |
-| `Si una condición, una cláusula.` | ejecuta la cláusula si la condición es verdadera |
-| `Si una condición:` seguido de estrofa | ejecuta la estrofa si es verdadera |
-| `Si no, una cláusula.` | alternativa del `Si` inmediato |
-| `Mientras una condición, una cláusula.` | repite la cláusula mientras sea verdadera |
-| `Mientras una condición:` seguido de estrofa | repite la estrofa mientras sea verdadera |
-| `Por cada nombre en una colección:` seguido de estrofa | recorre elementos y liga el nombre en cada vuelta |
-| `Repito una cláusula tantas veces como una expresión.` | repite la cláusula esa cantidad de veces (menos que nada = ninguna) |
+| `Si la condición, la cláusula.` | ejecuta la cláusula si la condición es verdadera |
+| `Si la condición:` seguido de estrofa | ejecuta la estrofa si es verdadera |
+| `Si no, la cláusula.` | alternativa del `Si` inmediato |
+| `Mientras la condición, la cláusula.` | repite la cláusula mientras sea verdadera |
+| `Mientras la condición:` seguido de estrofa | repite la estrofa mientras sea verdadera |
+| `Por cada nombre en la colección:` seguido de estrofa | recorre elementos y liga el nombre en cada vuelta |
+| `Repito la cláusula tantas veces como la cuenta.` | repite la cláusula esa cantidad de veces (menos que nada = ninguna) |
 | `Rompo.` | sale del recorrido actual |
 
 Verdad total: número distinto de la nada es verdadero; voz no vacía es verdadera; coro o libro no vacíos verdaderos; canto no vacío verdadero; la nada, el silencio y las colecciones vacías son falsos. `no es` niega una comparación o una verdad. Un `Si no` sin `Si` previo es neutro.
@@ -130,7 +130,7 @@ Verdad total: número distinto de la nada es verdadero; voz no vacía es verdade
 - Un nombre ligado por `vale` vive en el ámbito actual. La ligadura más interna gana; si no está en el ámbito, se busca en el ámbito que encierra y luego en el programa.
 - `o sea` crea alias entre dos frases en el ámbito actual.
 - `Eco` define un canto diferido con nombres propios:
-  `El eco de un nombre con un nombre y otro nombre:` seguido de estrofa. Se invoca como cláusula o como expresión. Los nombres propios se ligan en un ámbito nuevo que ve a los de afuera.
+  `El eco del camino con la luna y el sol:` seguido de estrofa. Se invoca como cláusula o como expresión. Los nombres propios se ligan en un ámbito nuevo que ve a los de afuera.
 - `Hechizo` define una figura expandible en compilación:
   `El hechizo «un patrón» despliega:` seguido de estrofa. El patrón usa los marcadores `algo`, `aquello` y `aquello otro` como huecos. Todo verso que empiece con el patrón, con los huecos capturando expresiones o nombres, se reemplaza por la estrofa con los huecos sustituidos. Un hechizo no tiene efecto en ejecución propio.
 - Los hechizos se expanden antes de analizar expresiones, en orden de fuente. Un verso que no coincide con ningún patrón sigue su lectura normal.
