@@ -12,5 +12,3 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror herramientas/verificar_lexico.c -o binari
 gcc -std=c11 -Os -Wall -Wextra -Werror -c -ffreestanding -fno-stack-protector runtime/nucleo.c -o binarios/nucleo.o
 ld -r binarios/nucleo.o -o runtime/abl.bin
 cp binarios/prosodia_semilla binarios/etapa1
-cp prosodia binarios/etapa2
-cp prosodia binarios/etapa3

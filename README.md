@@ -1,6 +1,8 @@
 # Prosodia
 
-Lenguaje de programación total escrito en español poético, compilado a binarios ELF64 nativos. Toda palabra significa algo, todo poema compila y todo programa corre sin abortar por datos. Solo se habla español en el lenguaje: sin términos ajenos ni letras sueltas que no sean conjunción o preposición. La puntuación tiene función propia y se documenta en `lengua/gramatica.md`.
+Lenguaje de programación total escrito en español poético. Todo poema compila y todo programa corre sin abortar por datos.
+
+Superficie en reconstrucción (spec nueva): sin inglés, sin signos matemáticos, sin cifras en la fuente (números en letras), sin fórmulas obvias; expresiones y control poéticos. El autohospedaje breve real está en construcción.
 
 ## Construcción
 
@@ -11,7 +13,7 @@ Lenguaje de programación total escrito en español poético, compilado a binari
 
 ## Documentación
 
-- Gramática poética: `lengua/gramatica.md`
-- Diseño: `docs/superpowers/specs/2026-12-21-prosodia-lenguaje-total-design.md`
-- Plan del núcleo: `docs/superpowers/plans/2026-12-21-prosodia-nucleo-autohospedado-y-calculadora.md`
+- Diseño vigente: `docs/superpowers/specs/2026-12-21-prosodia-lenguaje-expresivo-y-compilador-breve-design.md`
+- Plan vigente: `docs/superpowers/plans/2026-12-21-prosodia-superficie-poetica-y-autohospedaje-breve.md`
+- Gramática actual: `lengua/gramatica.md`
 - Índice: `docs/INDEX.md`
