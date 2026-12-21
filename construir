@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export LC_ALL=C
+[ "$(uname -sm)" = 'Linux x86_64' ] || { echo 'Se requiere Linux x86-64.' >&2; exit 1; }
+mkdir -p binarios
+trabajo=$(mktemp -d binarios/semilla.XXXXXXXX)
+trap 'rm -rf "$trabajo"' EXIT
+as --fatal-warnings --64 semilla/arranque.asm -o "$trabajo/arranque.o"
+objcopy -R .note.gnu.property "$trabajo/arranque.o"
+(cd "$trabajo" && ld -Ttext=0 --oformat binary -e 0 arranque.o -o imagen && test "$(wc -c < imagen)" -eq 16384 && ld -r -b binary imagen -o datos.o)
+gcc -std=c11 -Wall -Wextra -Werror -Os -nostdlib -static -ffreestanding -fno-stack-protector -no-pie -Wl,-z,noexecstack,--build-id=none semilla/ensamblador.c "$trabajo/datos.o" -o "$trabajo/prosodiac_etapa0"
+cat nucleo/lexico/lexemas.prs nucleo/nativo/selector.prs nucleo/nativo/enlaces.prs nucleo/nativo/binario.prs > "$trabajo/nucleo.prs"
+(cd "$trabajo"
+./prosodiac_etapa0 < nucleo.prs > prosodiac_etapa1
+chmod 755 prosodiac_etapa1
+./prosodiac_etapa1 < nucleo.prs > prosodiac_etapa2
+chmod 755 prosodiac_etapa2
+for seccion in .text .rodata .data .inicio; do
+  for etapa in 1 2; do
+    objcopy -O binary --only-section="$seccion" "prosodiac_etapa$etapa" "parte$etapa"
+    test -s "parte$etapa"
+  done
+  cmp parte1 parte2
+  printf '%s idéntica: %s octetos\n' "$seccion" "$(wc -c < parte1)"
+done
+cmp prosodiac_etapa1 prosodiac_etapa2
+./prosodiac_etapa2 < nucleo.prs > tercera
+cmp prosodiac_etapa2 tercera
+sha256sum prosodiac_etapa1 prosodiac_etapa2
+)
+mv "$trabajo"/prosodiac_etapa? "$trabajo/nucleo.prs" binarios/
+binarios/prosodiac_etapa2 < nucleo/interprete/plan.prs > binarios/interprete_plan
+chmod 755 binarios/interprete_plan
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists sdl2; then
+  gcc -std=c11 -O2 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -DUSAR_SDL=1 \
+    $(pkg-config --cflags sdl2) consola/reproductor.c consola/mundo.c consola/lengua.c consola/escena.c consola/funciones.c \
+    -o binarios/reproductor -lm $(pkg-config --libs sdl2)
+else
+  gcc -std=c11 -O2 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE \
+    consola/reproductor.c consola/mundo.c consola/lengua.c consola/escena.c consola/funciones.c -o binarios/reproductor -lm
+fi
+chmod +x binarios/reproductor
+gcc -std=c11 -O2 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE \
+  consola/prosodia.c consola/funciones.c consola/lengua.c consola/mundo.c consola/escena.c consola/importar.c -o prosodia -lm
+gcc -std=c11 -O2 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE \
+  pruebas/probar.c pruebas/mutaciones/difusor.c consola/funciones.c consola/lengua.c consola/mundo.c consola/escena.c consola/importar.c -o probar -lm
+chmod +x prosodia probar

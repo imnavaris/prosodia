@@ -1,0 +1,10 @@
+/prosodia
+/probar
+/binarios/
+/.tmp-lexico/
+/.ver-*
+/.prosodia-*
+/.probar-*
+/.reproductor-*
+*.o
+salida/

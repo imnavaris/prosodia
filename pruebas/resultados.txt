@@ -1,0 +1,9 @@
+Léxico: 558081 formas masivas, categorías, tildes y mayúsculas.
+Mundo poético: Benedetti, entradas raras, plan corrupto y ejemplo C deterministas.
+Autónomo: ELF embebido, offline, ventana SDL, juego determinista e intérprete Prosodia.
+Casos validos: 100/100
+Casos invalidos: 100/100
+binarios/nucleo.prs 10/10 ELF: 58a351fc3e28ed8558ba578e76a5e6b4e712eebe36c23a02d949f25360be5a4c
+ejemplos/ronda.prs 10/10 ELF: d9d3eeb3a2a90bf959afcf5aacc74475c618009b6e0cacdf9c21830c8f5445c9
+Mutaciones: 10000 · Rechazos de consola: 8871 · Fallos de proceso: 0 · Divergencias: 0
+WASM: ronda ejecutada, emisión determinista y autocompilación idéntica al ELF nativo.
