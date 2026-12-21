@@ -85,33 +85,57 @@ static void aplicar_estilo(E *e,const char*w){
 static int es_oscura(const char*w){ return eq(w,"miedo")||eq(w,"temor")||eq(w,"pavor")||eq(w,"oscuridad")||eq(w,"oscuro")||eq(w,"sombra")||eq(w,"sombras")||eq(w,"noche")||eq(w,"muerte")||eq(w,"vacío")||eq(w,"vacio"); }
 static int es_mov(const char*w){ return eq(w,"baila")||eq(w,"bailar")||eq(w,"danza")||eq(w,"correr")||eq(w,"corre")||eq(w,"vuela")||eq(w,"volar")||eq(w,"gira")||eq(w,"mover")||eq(w,"movimiento")||eq(w,"propaga")||eq(w,"cae")||eq(w,"salta")||eq(w,"tiembla")||eq(w,"temblar"); }
 
+typedef struct { float valencia,energia,temperatura,rugosidad,ritmo,simetria,densidad; } Rasgo;
+static Rasgo rasgos(const char*w,rasgos_poeticos r){
+    Rasgo g; uint32_t h=2166136261u; int n=0,vocal=0,aguda=0,suave=0;
+    memset(&g,0,sizeof(g));
+    for(const unsigned char*p=(const unsigned char*)w; *p; p++){ h^=*p; h*=16777619u; n++; if(*p=='a'||*p=='e'||*p=='i'||*p=='o'||*p=='u') vocal++; if(*p=='r'||*p=='k'||*p=='t'||*p=='p'||*p=='g'||*p=='d') aguda++; if(*p=='s'||*p=='l'||*p=='m'||*p=='n'||*p=='f') suave++; }
+    g.valencia = (r.dominio==DOMINIO_LUZ||r.dominio==DOMINIO_VIDA)?0.8f: (r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE)?-0.8f: ((float)((h>>4)&255)-128.0f)/128.0f;
+    g.energia = (r.clase==CLASE_VERBO?0.7f:0.35f) + r.intensidad*0.15f + (r.dominio==DOMINIO_MOVIMIENTO||r.dominio==DOMINIO_FUEGO?0.35f:0);
+    g.temperatura = (r.dominio==DOMINIO_FUEGO||r.dominio==DOMINIO_LUZ)?0.9f: (r.dominio==DOMINIO_AGUA||r.dominio==DOMINIO_SOMBRA)?-0.7f: ((float)((h>>12)&255)-128.0f)/160.0f;
+    g.rugosidad = n? (float)aguda/(float)n : 0.2f; g.rugosidad += r.dominio==DOMINIO_TIERRA?0.25f:0;
+    g.ritmo = n? (float)vocal/(float)n : 0.4f; g.ritmo += r.clase==CLASE_VERBO?0.1f:0;
+    g.simetria = n? (float)suave/(float)n : 0.3f;
+    g.densidad = 0.25f + r.intensidad*0.2f + (r.numero==NUMERO_PLURAL?0.2f:0);
+    if(g.energia>1.5f) g.energia=1.5f;
+    if(g.rugosidad>1) g.rugosidad=1;
+    if(g.ritmo>1) g.ritmo=1;
+    if(g.simetria>1) g.simetria=1;
+    if(g.densidad>1.2f) g.densidad=1.2f;
+    return g;
+}
+
 static void mutar_estado(E *e,rasgos_poeticos r,const char*w){
-    if(r.dominio==DOMINIO_LUZ) e->l+=.03f;
-    if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE) e->o+=.04f;
-    if(r.dominio==DOMINIO_FUEGO){ e->l+=.015f; e->es.caos+=.005f; }
-    if(r.dominio==DOMINIO_AGUA) e->es.niebla=cl(e->es.niebla+.01f,0,1);
-    if(r.dominio==DOMINIO_AIRE) e->v+=.15f;
-    if(r.dominio==DOMINIO_MOVIMIENTO) e->es.energia=cl(e->es.energia+.10f,0,2);
-    if(r.dominio==DOMINIO_EMOCION) e->es.caos=cl(e->es.caos+.01f,0,1);
+    Rasgo g=rasgos(w,r);
+    if(r.dominio==DOMINIO_LUZ) e->l+=.03f+g.valencia*0.01f;
+    if(r.dominio==DOMINIO_SOMBRA||r.dominio==DOMINIO_MUERTE) e->o+=.04f-g.valencia*0.01f;
+    if(r.dominio==DOMINIO_FUEGO){ e->l+=.015f+g.temperatura*0.01f; e->es.caos+=.005f+g.rugosidad*0.01f; }
+    if(r.dominio==DOMINIO_AGUA) e->es.niebla=cl(e->es.niebla+.01f+g.simetria*0.01f,0,1);
+    if(r.dominio==DOMINIO_AIRE) e->v+=.15f+g.energia*0.1f;
+    if(r.dominio==DOMINIO_MOVIMIENTO) e->es.energia=cl(e->es.energia+.08f+g.energia*0.08f,0,2);
+    if(r.dominio==DOMINIO_EMOCION) e->es.caos=cl(e->es.caos+.01f+g.rugosidad*0.02f,0,1);
     if(r.clase==CLASE_VERBO) e->es.energia=cl(e->es.energia+.04f,0,2);
     if(r.numero==NUMERO_PLURAL) e->z*=0.997f;
     if(es_oscura(w)){ e->o+=.035f; e->es.niebla=cl(e->es.niebla+.02f,0,1); }
-    if(es_mov(w)) e->es.energia=cl(e->es.energia+.12f,0,2);
+    if(es_mov(w)) e->es.energia=cl(e->es.energia+.10f+g.energia*0.05f,0,2);
     if(eq(w,"azar")||eq(w,"azaroso")) e->es.caos=cl(e->es.caos+.18f,0,1);
     if(eq(w,"propaga")||eq(w,"propagar")) e->es.energia=cl(e->es.energia+.08f,0,2);
 }
 
 static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
-    int i,c=1+r.intensidad+(r.numero==NUMERO_PLURAL?2:0);
+    Rasgo g=rasgos(w,r);
+    int i,c=1+r.intensidad+(r.numero==NUMERO_PLURAL?2:0)+(int)(g.densidad*2.0f);
     uint32_t h=h32((uint32_t)idx*2654435761u ^ e->base ^ (uint32_t)r.dominio*97u);
-    float fase=(float)e->tick*0.06f + (float)idx*0.3f;
+    float fase=(float)e->tick*(0.04f+g.ritmo*0.08f) + (float)idx*0.3f;
     for(i=0;i<c;i++){
         int pr,pg,pb; float x,y,vx,vy,rad,rad2; int forma;
         paleta_dom(e,r.dominio,idx,&pr,&pg,&pb);
         x=rf(e,40,(float)e->an-40); y=rf(e,40,(float)e->al-40);
-        vx=rf(e,-1.2f,1.2f)*(1.0f+e->es.energia-e->es.calma*0.5f); vy=rf(e,-1.0f,1.0f)*(1.0f+e->es.energia-e->es.calma*0.5f);
-        rad=8+rf(e,0,28)+r.intensidad*6; rad2=rad*(0.35f+((h>>(i&7))&7u)*0.12f);
+        vx=rf(e,-1.2f,1.2f)*(0.6f+g.energia+e->es.energia-e->es.calma*0.5f); vy=rf(e,-1.0f,1.0f)*(0.6f+g.energia+e->es.energia-e->es.calma*0.5f);
+        rad=(8+rf(e,0,28)+r.intensidad*6)*(0.7f+g.densidad*0.6f); rad2=rad*(0.25f+g.rugosidad*0.8f+((h>>(i&7))&7u)*0.04f);
         forma=(int)((h>>((i*3)&15))%5u);
+        if(g.temperatura>0.3f){ pr=(int)cl(pr+g.temperatura*35,0,255); pb=(int)cl(pb-g.temperatura*20,0,255); }
+        if(g.temperatura<-0.3f){ pb=(int)cl(pb-g.temperatura*35,0,255); pr=(int)cl(pr+g.temperatura*20,0,255); }
         if(es_oscura(w)){ pr=(pr*30)/100; pg=(pg*30)/100; pb=(pb*45+40)/100; }
         if(r.dominio==DOMINIO_AGUA){ y=rf(e,e->al*0.35f,(float)e->al-30); vx=rf(e,-2.2f,2.2f); vy=rf(e,-.2f,.2f); forma=2; }
         else if(r.dominio==DOMINIO_FUEGO){ y=rf(e,e->al*0.25f,(float)e->al-40); vy=rf(e,-2.5f,-.3f)-e->es.energia*.3f; forma=4; }
@@ -126,14 +150,18 @@ static void escena(E *e,rasgos_poeticos r,const char*w,int idx){
         if(eq(w,"azar")||eq(w,"azaroso")||eq(w,"caos")){ vx*=2.2f; vy*=2.2f; forma=4; }
         if(eq(w,"existe")||eq(w,"existir")){ x=e->an*0.5f+rf(e,-60,60); y=e->al*0.5f+rf(e,-60,60); forma=0; rad*=1.2f; }
         if(es_mov(w)) forma=2;
-        x+=sinf(fase+i*0.7f)*22.0f*e->es.energia;
-        y+=cosf(fase*0.8f+i*0.5f)*14.0f*e->es.energia;
-        if(forma==0){ mancha(e,(int)x,(int)y,(int)rad,(int)rad2,pr,pg,pb,10+r.intensidad*2); grano(e,(int)x,(int)y,(int)rad,pr,pg,pb,6,8+r.intensidad*4); }
+        /* campo de interferencia */
+        { float onda=sinf(fase+i*0.7f + x*0.01f*g.ritmo) + cosf(fase*0.8f+i*0.5f + y*0.01f*g.ritmo);
+          x+=onda*18.0f*(0.3f+g.energia);
+          y+=cosf(fase*0.6f+i*0.9f + x*0.008f)*12.0f*(0.3f+g.energia);
+          if(g.simetria>0.55f){ float mx=e->an-x; mancha(e,(int)mx,(int)y,(int)(rad*0.7f),(int)(rad2*0.7f),pr,pg,pb,6+r.intensidad); }
+        }
+        if(forma==0){ mancha(e,(int)x,(int)y,(int)rad,(int)rad2,pr,pg,pb,10+r.intensidad*2); grano(e,(int)x,(int)y,(int)rad,pr,pg,pb,6,8+(int)(g.densidad*18)); }
         else if(forma==1){ anillo(e,(int)x,(int)y,(int)rad,(int)(2+rad*0.15f),pr,pg,pb,14); mancha(e,(int)x,(int)y,(int)(rad*0.35f),(int)(rad*0.35f),pr,pg,pb,6); }
-        else if(forma==2){ int len=(int)(rad*2.5f+e->es.energia*18); trazo(e,(int)(x-vx*len*0.2f),(int)(y-vy*len*0.2f),(int)(x+vx*len*0.2f),(int)(y+vy*len*0.2f),pr,pg,pb,10+r.intensidad*2,(int)(1+rad*0.08f)); }
+        else if(forma==2){ int len=(int)(rad*(2.0f+g.energia*2.0f)+e->es.energia*18); trazo(e,(int)(x-vx*len*0.2f),(int)(y-vy*len*0.2f),(int)(x+vx*len*0.2f),(int)(y+vy*len*0.2f),pr,pg,pb,10+r.intensidad*2,(int)(1+rad*0.08f+g.rugosidad*2)); }
         else if(forma==3){ bloque(e,(int)(x-rad),(int)(y-rad2),(int)(x+rad),(int)(y+rad2),pr,pg,pb,8+r.intensidad*2); }
-        else { grano(e,(int)x,(int)y,(int)(rad*2.2f),pr,pg,pb,10,20+r.intensidad*10); mancha(e,(int)x,(int)y,(int)(rad*0.8f),(int)(rad*1.3f),pr,pg,pb,7); }
-        if(e->n<e->pcap){ P p; memset(&p,0,sizeof(p)); p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.r=rad*0.4f; p.vida=120+rf(e,0,140); p.cr=(unsigned char)cl((float)pr,0,255); p.cg=(unsigned char)cl((float)pg,0,255); p.cb=(unsigned char)cl((float)pb,0,255); p.d=r.dominio; p.forma=(unsigned char)forma; e->p[e->n++]=p; }
+        else { grano(e,(int)x,(int)y,(int)(rad*2.2f),pr,pg,pb,10,20+(int)(g.densidad*25)); mancha(e,(int)x,(int)y,(int)(rad*0.8f),(int)(rad*1.3f),pr,pg,pb,7); }
+        if(e->n<e->pcap){ P p; memset(&p,0,sizeof(p)); p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.r=rad*0.4f; p.vida=120+rf(e,0,140)*(0.7f+g.ritmo); p.cr=(unsigned char)cl((float)pr,0,255); p.cg=(unsigned char)cl((float)pg,0,255); p.cb=(unsigned char)cl((float)pb,0,255); p.d=r.dominio; p.forma=(unsigned char)forma; e->p[e->n++]=p; }
     }
 }
 
@@ -282,6 +310,23 @@ static int generar(E *e,const char *texto,const char *salida,int tick,int an,int
     for(i=0;i<24+((tick*3)%36);i++){ paso(e); dib(e); }
     post(e);
     { int rc=guardar(e,salida); int n=0; for(i=0;i<e->opn;i++) if(!e->ops[i].pausa) n++; free(e->ops); free(e->p); free(e->px); return rc==0?n:-1; }
+}
+
+int obra_ir_desde_texto(const char *texto,unsigned char *buf,size_t cap){
+    size_t off=4; uint32_t n=0; const char *p=texto;
+    if(!texto||!buf||cap<8) return -1;
+    /* first pass count */
+    while(*p){ unsigned char c=(unsigned char)*p; if(prosodia_es_letra(c)){ const char*ini=p; char w[128]; while(*p && prosodia_es_letra((unsigned char)*p)) p++; prosodia_copiar_palabra(ini,(size_t)(p-ini),w,sizeof(w)); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); if(r.dominio==DOMINIO_NINGUNO){ int es_ascii=1; size_t ln=strlen(w); for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } } if(es_ascii){ static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am","english","spanish",0}; int bloqueada=0; for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; } if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(ln>m+2 && strcmp(w+ln-m,esuf[k])==0){ bloqueada=1; break; } } } if(bloqueada) continue; if(!prosodia_parece_espanol(w)) continue; } }
+          n++; } continue; }
+        if(c=='\n'||c=='.'||c==';'||c==':'||c==',') n++;
+        p++; }
+    buf[0]=(unsigned char)n; buf[1]=(unsigned char)(n>>8); buf[2]=(unsigned char)(n>>16); buf[3]=(unsigned char)(n>>24);
+    p=texto;
+    while(*p){ unsigned char c=(unsigned char)*p; if(prosodia_es_letra(c)){ const char*ini=p; char w[128]; while(*p && prosodia_es_letra((unsigned char)*p)) p++; prosodia_copiar_palabra(ini,(size_t)(p-ini),w,sizeof(w)); if(w[0]){ rasgos_poeticos r=clasificar_palabra(w); size_t ln; if(r.dominio==DOMINIO_NINGUNO){ int es_ascii=1; size_t ln2=strlen(w); for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } } if(es_ascii){ static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am","english","spanish",0}; int bloqueada=0; for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; } if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(ln2>m+2 && strcmp(w+ln2-m,esuf[k])==0){ bloqueada=1; break; } } } if(bloqueada) continue; if(!prosodia_parece_espanol(w)) continue; } }
+          ln=strlen(w); if(ln>63) ln=63; if(off+8+ln>cap) return -1; buf[off++]=(unsigned char)r.dominio; buf[off++]=(unsigned char)r.clase; buf[off++]=(unsigned char)r.numero; buf[off++]=(unsigned char)r.intensidad; buf[off++]=0; buf[off++]=(unsigned char)ln; buf[off++]=0; buf[off++]=0; memcpy(buf+off,w,ln); off+=ln; } continue; }
+        if(c=='\n'||c=='.'||c==';'||c==':'||c==','){ if(off+8>cap) return -1; buf[off++]=0;buf[off++]=0;buf[off++]=0;buf[off++]=0; buf[off++]=(c=='\n')?3:((c=='.'||c==';'||c==':')?2:1); buf[off++]=0;buf[off++]=0;buf[off++]=0; }
+        p++; }
+    return (int)off;
 }
 
 int obra_generar_desde_ir(const unsigned char *ir,size_t n,const char *salida,int tick,int an,int al,uint32_t semilla){

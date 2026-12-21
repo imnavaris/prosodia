@@ -26,6 +26,8 @@ int obra_generar_desde_texto(const char *texto, const char *salida);
 int obra_generar_desde_texto_tick(const char *texto, const char *salida, int tick);
 int obra_generar_desde_texto_tick_tamano(const char *texto, const char *salida, int tick, int an, int al);
 int obra_generar_desde_texto_tick_tamano_semilla(const char *texto, const char *salida, int tick, int an, int al, unsigned int semilla);
+int obra_ir_desde_texto(const char *texto,unsigned char *buf,size_t cap);
+int obra_generar_desde_ir(const unsigned char *ir,size_t n,const char *salida,int tick,int an,int al,unsigned int semilla);
 
 static u8 *leer_archivo(const char *ruta, size_t *largo) {
     FILE *f = fopen(ruta, "rb");
@@ -228,6 +230,7 @@ static void servir_vivo(void){
         if(strncmp(req,"GET ",4)!=0){ const char *e405="HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"; enviar_todo(c,e405,strlen(e405)); close(c); continue; }
         if(strncmp(req,"GET /render?",12)==0){
             const char *q=req+12; const char *e=q; unsigned int sem=0;
+            static char poema_cache[8192]; static unsigned char ir_cache[65536]; static int ir_n=0; static int can=0,cal=0; static unsigned int csem=0;
             while(*e && *e!=' ' && *e!='\r' && *e!='\n') e++;
             { const char *p=q; while(p<e){
                 const char *amp=memchr(p,'&',(size_t)(e-p));
@@ -243,10 +246,18 @@ static void servir_vivo(void){
             if(tick<0) tick=0;
             if(an<128||an>1600) an=768;
             if(al<96||al>1200) al=512;
-            { int palabras=obra_generar_desde_texto_tick_tamano_semilla(poema,"/tmp/prosodia_vivo.ppm",tick,an,al,sem);
-              size_t l=0; u8 *ppm=leer_archivo("/tmp/prosodia_vivo.ppm",&l); char h[220]; int hl;
-              if(ppm){ hl=snprintf(h,sizeof(h),"HTTP/1.1 200 OK\r\nContent-Type: image/x-portable-pixmap\r\nContent-Length: %zu\r\nX-Prosodia-Palabras: %d\r\nX-Prosodia-Tick: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",l,palabras,tick); enviar_todo(c,h,(size_t)hl); enviar_todo(c,ppm,l); free(ppm); }
-              else { const char *err="HTTP/1.1 500 ERR\r\nConnection: close\r\n\r\n"; enviar_todo(c,err,strlen(err)); }
+            { int palabras;
+              if(strcmp(poema,poema_cache)!=0 || an!=can || al!=cal || sem!=csem || ir_n<=0){
+                  ir_n=obra_ir_desde_texto(poema,ir_cache,sizeof(ir_cache));
+                  strncpy(poema_cache,poema,sizeof(poema_cache)-1); poema_cache[sizeof(poema_cache)-1]=0;
+                  can=an; cal=al; csem=sem;
+              }
+              if(ir_n>0) palabras=obra_generar_desde_ir(ir_cache,(size_t)ir_n,"/tmp/prosodia_vivo.ppm",tick,an,al,sem);
+              else palabras=obra_generar_desde_texto_tick_tamano_semilla(poema,"/tmp/prosodia_vivo.ppm",tick,an,al,sem);
+              { size_t l=0; u8 *ppm=leer_archivo("/tmp/prosodia_vivo.ppm",&l); char h[220]; int hl;
+                if(ppm){ hl=snprintf(h,sizeof(h),"HTTP/1.1 200 OK\r\nContent-Type: image/x-portable-pixmap\r\nContent-Length: %zu\r\nX-Prosodia-Palabras: %d\r\nX-Prosodia-Tick: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",l,palabras,tick); enviar_todo(c,h,(size_t)hl); enviar_todo(c,ppm,l); free(ppm); }
+                else { const char *err="HTTP/1.1 500 ERR\r\nConnection: close\r\n\r\n"; enviar_todo(c,err,strlen(err)); }
+              }
             }
         } else if(strncmp(req,"GET / ",6)==0 || strncmp(req,"GET / HTTP",10)==0) {
             enviar_todo(c,html,strlen(html));
