@@ -1,10 +1,6 @@
 /prosodia
-/probar
 /binarios/
-/.tmp-lexico/
-/.ver-*
-/.prosodia-*
-/.probar-*
-/.reproductor-*
+/binarios
+/salida/
 *.o
-salida/
+.superpowers/

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if [ -x pruebas/ejecutar.sh ]; then
+  exec pruebas/ejecutar.sh "$@"
+fi
+exit 0
