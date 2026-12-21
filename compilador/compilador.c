@@ -99,7 +99,7 @@ static int compilar_a_archivo(const char *entrada, const char *salida) {
                 while(i<largo && prosodia_es_letra(texto[i])) i++;
                 prosodia_copiar_palabra((const char*)texto+ini,i-ini,w,sizeof(w));
                 r=clasificar_palabra(w);
-                if(r.dominio==DOMINIO_NINGUNO){ int es_ascii=1; size_t ln=strlen(w); for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } } if(es_ascii){ static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am","english","spanish",0}; int bloqueada=0; for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; } if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(ln>m+2 && strcmp(w+ln-m,esuf[k])==0){ bloqueada=1; break; } } } if(bloqueada) continue; if(!prosodia_parece_espanol(w)) continue; } }
+                if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)) continue;
                 n++; continue;
             }
             if(c=='\n'||c=='.'||c==';'||c==':'||c==',') n++;
@@ -114,7 +114,7 @@ static int compilar_a_archivo(const char *entrada, const char *salida) {
                 while(i<largo && prosodia_es_letra(texto[i])) i++;
                 prosodia_copiar_palabra((const char*)texto+ini,i-ini,w,sizeof(w));
                 r=clasificar_palabra(w);
-                if(r.dominio==DOMINIO_NINGUNO){ int es_ascii=1; size_t ln2=strlen(w); for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } } if(es_ascii){ static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am","english","spanish",0}; int bloqueada=0; for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; } if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(ln2>m+2 && strcmp(w+ln2-m,esuf[k])==0){ bloqueada=1; break; } } } if(bloqueada) continue; if(!prosodia_parece_espanol(w)) continue; } }
+                if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)) continue;
                 ln=strlen(w); if(ln>63) ln=63;
                 rec[0]=(unsigned char)r.dominio; rec[1]=(unsigned char)r.clase; rec[2]=(unsigned char)r.numero; rec[3]=(unsigned char)r.intensidad; rec[4]=0; rec[5]=(unsigned char)ln; rec[6]=0; rec[7]=0;
                 fwrite(rec,1,8,f); fwrite(w,1,ln,f);
@@ -156,18 +156,7 @@ static int analizar_poema(const char *entrada, int mostrar_ops) {
             tokens++;
             prosodia_copiar_palabra((const char*)texto+ini, i-ini, w, sizeof(w));
             r = clasificar_palabra(w);
-            if(r.dominio==DOMINIO_NINGUNO){
-                int es_ascii=1; size_t n=strlen(w);
-                for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } }
-                if(es_ascii){
-                    static const char *en[]={"the","and","you","your","with","that","this","from","have","are","was","were","been","not","but","what","all","can","had","her","his","one","our","out","for","she","they","them","their","there","then","when","who","will","would","into","about","just","like","more","some","than","very","over","also","after","back","only","know","time","could","make","made","want","give","even","most","much","many","well","hello","world","love","dark","light","night","dream","life","death","soul","heart","eyes","fire","water","sky","wind","rain","blood","moon","sun","star","black","white","blue","red","green","it","its","my","we","us","be","if","or","an","as","at","by","up","so","on","in","to","of","he","i","me","do","did","does","is","am","english","spanish",0};
-                    int bloqueada=0;
-                    for(int k=0;en[k];k++) if(strcmp(w,en[k])==0){ bloqueada=1; break; }
-                    if(!bloqueada){ const char *esuf[]={"ing","tion","ness","ment","ful","less","ous","ish","ght","ould","lly",0}; for(int k=0;esuf[k];k++){ size_t m=strlen(esuf[k]); if(n>m+2 && strcmp(w+n-m,esuf[k])==0){ bloqueada=1; break; } } }
-                    if(bloqueada){ saltos++; if(mostrar_ops) printf("skip\t%s\tingles\n", w); continue; }
-                }
-                if(es_ascii && !prosodia_parece_espanol(w)){ saltos++; if(mostrar_ops) printf("skip\t%s\textranjera\n", w); continue; }
-            }
+            if(r.dominio==DOMINIO_NINGUNO && !prosodia_parece_espanol(w)){ saltos++; if(mostrar_ops) printf("skip\t%s\tajena\n", w); continue; }
             activas++;
             if(mostrar_ops) printf("op\t%s\t%d\t%d\t%d\t%d\n", w, (int)r.dominio, (int)r.clase, (int)r.numero, r.intensidad);
             continue;
