@@ -17,6 +17,11 @@ typedef unsigned char u8;
 extern const u8 corredor_inicio[];
 extern const u8 corredor_fin[];
 
+typedef enum { DOMINIO_NINGUNO=0,DOMINIO_AGUA,DOMINIO_FUEGO,DOMINIO_AIRE,DOMINIO_TIERRA,DOMINIO_LUZ,DOMINIO_SOMBRA,DOMINIO_CUERPO,DOMINIO_EMOCION,DOMINIO_MOVIMIENTO,DOMINIO_TIEMPO,DOMINIO_SONIDO,DOMINIO_FORMA,DOMINIO_VIDA,DOMINIO_MUERTE } dominio_poetico;
+typedef enum { CLASE_NINGUNA=0,CLASE_SUSTANTIVO,CLASE_VERBO,CLASE_ADJETIVO,CLASE_ADVERBIO,CLASE_OTRO } clase_palabra;
+typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabra;
+typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; } rasgos_poeticos;
+rasgos_poeticos clasificar_palabra(const char *palabra);
 int obra_generar_desde_texto(const char *texto, const char *salida);
 int obra_generar_desde_texto_tick(const char *texto, const char *salida, int tick);
 int obra_generar_desde_texto_tick_tamano(const char *texto, const char *salida, int tick, int an, int al);
@@ -55,7 +60,7 @@ static int ejecutar_programa(const char *entrada, const char *salida, int an, in
     n = obra_generar_desde_texto_tick_tamano_semilla((const char *)texto, salida, 0, an, al, semilla);
     free(texto);
     if (n < 0) { fprintf(stderr, "No se pudo escribir %s\n", salida); return 1; }
-    fprintf(stderr, "prosodia: %d palabras -> %s (semilla %u)\n", n, salida, semilla);
+    fprintf(stderr, "prosodia: %d palabras activas -> %s (semilla %u)\n", n, salida, semilla);
     return 0;
 }
 
@@ -88,11 +93,12 @@ static int compilar_a_archivo(const char *entrada, const char *salida) {
     return 0;
 }
 
-static int analizar_poema(const char *entrada) {
+static int analizar_poema(const char *entrada, int mostrar_ops) {
     size_t largo = 0;
     u8 *texto = leer_archivo(entrada, &largo);
     size_t i = 0;
-    size_t palabras = 0;
+    size_t tokens = 0;
+    size_t activas = 0;
     if (!texto) {
         fprintf(stderr, "No se pudo leer %s\n", entrada);
         return 1;
@@ -100,10 +106,27 @@ static int analizar_poema(const char *entrada) {
     while (i < largo) {
         while (i < largo && !prosodia_es_letra(texto[i])) i++;
         if (i >= largo) break;
-        while (i < largo && prosodia_es_letra(texto[i])) i++;
-        palabras++;
+        {
+            size_t ini=i; char w[128]; rasgos_poeticos r;
+            while (i < largo && prosodia_es_letra(texto[i])) i++;
+            tokens++;
+            prosodia_copiar_palabra((const char*)texto+ini, i-ini, w, sizeof(w));
+            r = clasificar_palabra(w);
+            if(!(r.dominio==DOMINIO_NINGUNO)){
+                activas++;
+                if(mostrar_ops) printf("op\t%s\t%d\t%d\t%d\t%d\n", w, (int)r.dominio, (int)r.clase, (int)r.numero, r.intensidad);
+            } else {
+                int es_ascii=1; for(size_t k=0;w[k];k++){ if((unsigned char)w[k]>=128){ es_ascii=0; break; } }
+                if(es_ascii && !prosodia_parece_espanol(w)){
+                    if(mostrar_ops) printf("skip\t%s\n", w);
+                } else {
+                    activas++;
+                    if(mostrar_ops) printf("op\t%s\t%d\t%d\t%d\t%d\n", w, (int)r.dominio, (int)r.clase, (int)r.numero, r.intensidad);
+                }
+            }
+        }
     }
-    printf("POEMA %zu palabras\n", palabras);
+    printf("POEMA %zu tokens %zu activas\n", tokens, activas);
     free(texto);
     return 0;
 }
@@ -216,8 +239,10 @@ int main(int argc, char **argv) {
         return compilar_a_archivo(entrada, salida);
     }
     if (strcmp(argv[1], "analizar") == 0) {
+        int ops=0;
         if (!entrada) { fprintf(stderr, "Falta entrada\n"); return 1; }
-        return analizar_poema(entrada);
+        for(int j=2;j<argc;j++) if(strcmp(argv[j],"--ops")==0) ops=1;
+        return analizar_poema(entrada, ops);
     }
     if (strcmp(argv[1], "vivo") == 0) {
         servir_vivo();
