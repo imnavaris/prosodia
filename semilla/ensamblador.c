@@ -40,8 +40,26 @@ enum {
     OP_ESCRIBE_SALTO = 26,
     OP_LEE_NUM = 27,
     OP_ESCRIBE_CHAR = 28,
-    OP_LEE_SIGNO = 29
+    OP_LEE_SIGNO = 29,
+    OP_TEXTO = 30,
+    OP_VOCES = 31,
+    OP_LARGO_VOZ = 32,
+    OP_PREFIJO = 33,
+    OP_TROZO = 34,
+    OP_NUMERO_VOZ = 35,
+    OP_TOMO_VERSO = 36,
+    OP_TABLA_NUEVA = 37,
+    OP_TABLA_GUARDA = 38,
+    OP_TABLA_TRAE = 39,
+    OP_LISTA_NUEVA = 40,
+    OP_LISTA_ANADE = 41,
+    OP_LISTA_CUENTA = 42,
+    OP_LISTA_TRAE = 43,
+    OP_LEE_VOZ = 44
 };
+
+#define ARENA_BASE 0x200000u
+#define ARENA_TOPE 0x7E0000u
 
 #define NOMBRES_BASE 0x100000u
 #define MAX_NOMBRES 4096
@@ -237,6 +255,32 @@ static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
     if (igual_str(s + ini, fin - ini, "Escribe la letra.")) { emitir(OP_ESCRIBE_CHAR); return 1; }
     if (igual_str(s + ini, fin - ini, "Leo un número.")) { emitir(OP_LEE_NUM); return 1; }
     if (igual_str(s + ini, fin - ini, "Leo un signo.")) { emitir(OP_LEE_SIGNO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Comparo voces.")) { emitir(OP_VOCES); return 1; }
+    if (igual_str(s + ini, fin - ini, "Largo de la voz.")) { emitir(OP_LARGO_VOZ); return 1; }
+    if (igual_str(s + ini, fin - ini, "Tras el prefijo.")) { emitir(OP_PREFIJO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Tomo el trozo.")) { emitir(OP_TROZO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Número de la voz.")) { emitir(OP_NUMERO_VOZ); return 1; }
+    if (igual_str(s + ini, fin - ini, "Tomo el verso.")) { emitir(OP_TOMO_VERSO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Abro el libro.")) { emitir(OP_TABLA_NUEVA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Anoto en el libro.")) { emitir(OP_TABLA_GUARDA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Leo del libro.")) { emitir(OP_TABLA_TRAE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Abro la lista.")) { emitir(OP_LISTA_NUEVA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Sumo a la lista.")) { emitir(OP_LISTA_ANADE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Cuento la lista.")) { emitir(OP_LISTA_CUENTA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Tomo de la lista.")) { emitir(OP_LISTA_TRAE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Leo la voz.")) { emitir(OP_LEE_VOZ); return 1; }
+    if (fin - ini > (u32)(sizeof("Nace la voz «") - 1 + 3) &&
+        igual(s + ini, (const u8 *)"Nace la voz «", sizeof("Nace la voz «") - 1)) {
+        u32 pre = (u32)(sizeof("Nace la voz «") - 1);
+        u32 len;
+        u32 k;
+        if (s[fin - 3] != 0xC2 || s[fin - 2] != 0xBB || s[fin - 1] != '.') return 0;
+        len = fin - ini - pre - 3;
+        emitir(OP_TEXTO);
+        emitir_u32(len);
+        for (k = 0; k < len; k++) emitir(s[ini + pre + k]);
+        return 1;
+    }
     if (fin - ini > (u32)(sizeof("Guardo en ") - 1 + 1) && igual(s + ini, (const u8 *)"Guardo en ", sizeof("Guardo en ") - 1)) {
         if (s[fin - 1] != '.') return 0;
         emitir(OP_GUARDA_NOMBRE);
@@ -373,6 +417,109 @@ static void memoria_escribir(u64 dir, u64 v) {
     for (k = 0; k < 8; k++) ((u8 *)memoria)[dir + k] = (u8)((v >> (8 * k)) & 255);
 }
 
+static u64 voz_largo(u64 a) {
+    u64 n = 0;
+    if (a >= MAX_MEMORIA) return 0;
+    while (a + n < MAX_MEMORIA && ((u8 *)memoria)[a + n]) n++;
+    return n;
+}
+
+static int voz_igual(u64 a, u64 b) {
+    u64 i = 0;
+    if (a >= MAX_MEMORIA || b >= MAX_MEMORIA) return a == b;
+    for (;;) {
+        u8 x = ((u8 *)memoria)[a + i];
+        u8 y = ((u8 *)memoria)[b + i];
+        if (x != y) return 0;
+        if (!x) return 1;
+        i++;
+        if (a + i >= MAX_MEMORIA || b + i >= MAX_MEMORIA) return 0;
+    }
+}
+
+static int voz_prefijo(u64 texto, u64 pre) {
+    u64 i = 0;
+    if (texto >= MAX_MEMORIA || pre >= MAX_MEMORIA) return 0;
+    for (;;) {
+        u8 p = ((u8 *)memoria)[pre + i];
+        if (!p) return 1;
+        if (texto + i >= MAX_MEMORIA) return 0;
+        if (((u8 *)memoria)[texto + i] != p) return 0;
+        i++;
+    }
+}
+
+static u64 arena_tomar(u64 *arena, u64 n) {
+    u64 a = (*arena + 7) & ~(u64)7;
+    if (a + n > ARENA_TOPE) return 0;
+    *arena = a + n;
+    return a;
+}
+
+static u64 tabla_entrada(u64 cabeza, u64 clave) {
+    u64 e = cabeza;
+    int guarda = 0;
+    while (e && e + 24 <= MAX_MEMORIA && guarda < 1000000) {
+        if (voz_igual(memoria_leer(e), clave)) return e;
+        e = memoria_leer(e + 16);
+        guarda++;
+    }
+    return 0;
+}
+
+static u64 tabla_trae(u64 t, u64 clave) {
+    u64 e;
+    if (t + 8 > MAX_MEMORIA) return 0;
+    e = tabla_entrada(memoria_leer(t), clave);
+    return e ? memoria_leer(e + 8) : 0;
+}
+
+static void tabla_guarda(u64 *arena, u64 t, u64 clave, u64 valor) {
+    u64 e;
+    if (t + 8 > MAX_MEMORIA) return;
+    e = tabla_entrada(memoria_leer(t), clave);
+    if (e) { memoria_escribir(e + 8, valor); return; }
+    e = arena_tomar(arena, 24);
+    if (!e) return;
+    memoria_escribir(e, clave);
+    memoria_escribir(e + 8, valor);
+    memoria_escribir(e + 16, memoria_leer(t));
+    memoria_escribir(t, e);
+}
+
+static u64 lista_nueva(u64 *arena) {
+    u64 l = arena_tomar(arena, 24);
+    if (!l) return 0;
+    memoria_escribir(l, 0);
+    memoria_escribir(l + 8, 0);
+    memoria_escribir(l + 16, 0);
+    return l;
+}
+
+static void lista_anade(u64 *arena, u64 l, u64 valor) {
+    u64 e;
+    if (l + 24 > MAX_MEMORIA) return;
+    e = arena_tomar(arena, 16);
+    if (!e) return;
+    memoria_escribir(e, valor);
+    memoria_escribir(e + 8, 0);
+    if (!memoria_leer(l + 8)) memoria_escribir(l + 8, e);
+    else memoria_escribir(memoria_leer(l + 16) + 8, e);
+    memoria_escribir(l + 16, e);
+    memoria_escribir(l, memoria_leer(l) + 1);
+}
+
+static u64 lista_trae(u64 l, u64 indice) {
+    u64 e, i;
+    if (l + 24 > MAX_MEMORIA) return 0;
+    e = memoria_leer(l + 8);
+    for (i = 0; e && i < indice; i++) {
+        e = memoria_leer(e + 8);
+        if (e + 16 > MAX_MEMORIA) return 0;
+    }
+    return (e && e + 16 <= MAX_MEMORIA) ? memoria_leer(e) : 0;
+}
+
 static u8 buf_ent[65536];
 static u32 pos_ent;
 static u32 len_ent;
@@ -463,6 +610,8 @@ static int ejecutar(const u8 *bc, u32 n) {
     u32 pc = 0;
     u32 pasos = 0;
     u32 profundidad = 0;
+    u32 tex_pool = 0xE00000u;
+    u64 arena = ARENA_BASE;
     while (pc < n) {
         u8 op = bc[pc++];
         u64 a, b, r;
@@ -597,6 +746,126 @@ static int ejecutar(const u8 *bc, u32 n) {
                 if (leer_signo_vm(&a)) return 1;
                 push(&sp, a);
                 break;
+            case OP_TEXTO:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                if (pc + dir > n) return 0;
+                if (tex_pool + dir + 1 > MAX_MEMORIA) { push(&sp, 0); pc += dir; break; }
+                for (a = 0; a < dir; a++) ((u8 *)memoria)[tex_pool + a] = bc[pc + a];
+                ((u8 *)memoria)[tex_pool + dir] = 0;
+                push(&sp, tex_pool);
+                tex_pool += dir + 1;
+                pc += dir;
+                break;
+            case OP_VOCES: {
+                u64 x = pop(&sp), y = pop(&sp);
+                push(&sp, voz_igual(x, y) ? 0 : 1);
+                break;
+            }
+            case OP_LARGO_VOZ:
+                a = pop(&sp);
+                push(&sp, voz_largo(a));
+                break;
+            case OP_PREFIJO:
+                b = pop(&sp);
+                a = pop(&sp);
+                push(&sp, voz_prefijo(a, b) ? a + voz_largo(b) : 0);
+                break;
+            case OP_TROZO: {
+                u64 len = pop(&sp), ini = pop(&sp), dst;
+                if (ini >= MAX_MEMORIA || len > MAX_MEMORIA - ini) { push(&sp, 0); break; }
+                dst = arena_tomar(&arena, len + 1);
+                if (!dst) { push(&sp, 0); break; }
+                for (a = 0; a < len; a++) ((u8 *)memoria)[dst + a] = ((u8 *)memoria)[ini + a];
+                ((u8 *)memoria)[dst + len] = 0;
+                push(&sp, dst);
+                break;
+            }
+            case OP_NUMERO_VOZ: {
+                u64 v = 0, p = pop(&sp);
+                if (p < MAX_MEMORIA) {
+                    while (p < MAX_MEMORIA) {
+                        u8 c = ((u8 *)memoria)[p];
+                        if (c < '0' || c > '9') break;
+                        v = v * 10 + (u64)(c - '0');
+                        p++;
+                    }
+                }
+                push(&sp, v);
+                break;
+            }
+            case OP_TOMO_VERSO: {
+                u64 ini = pop(&sp), fin, nxt, dst;
+                u64 k;
+                if (ini >= MAX_MEMORIA || ((u8 *)memoria)[ini] == 0) {
+                    push(&sp, ini);
+                    push(&sp, 0);
+                    break;
+                }
+                fin = ini;
+                while (fin < MAX_MEMORIA && ((u8 *)memoria)[fin] && ((u8 *)memoria)[fin] != '\n') fin++;
+                nxt = (fin < MAX_MEMORIA && ((u8 *)memoria)[fin] == '\n') ? fin + 1 : fin;
+                dst = arena_tomar(&arena, fin - ini + 1);
+                if (!dst) { push(&sp, nxt); push(&sp, 0); break; }
+                for (k = 0; k < fin - ini; k++) ((u8 *)memoria)[dst + k] = ((u8 *)memoria)[ini + k];
+                ((u8 *)memoria)[dst + fin - ini] = 0;
+                push(&sp, nxt);
+                push(&sp, dst);
+                break;
+            }
+            case OP_TABLA_NUEVA:
+                a = arena_tomar(&arena, 8);
+                if (a) memoria_escribir(a, 0);
+                push(&sp, a);
+                break;
+            case OP_TABLA_GUARDA:
+                r = pop(&sp);
+                b = pop(&sp);
+                a = pop(&sp);
+                tabla_guarda(&arena, a, b, r);
+                break;
+            case OP_TABLA_TRAE:
+                b = pop(&sp);
+                a = pop(&sp);
+                push(&sp, tabla_trae(a, b));
+                break;
+            case OP_LISTA_NUEVA:
+                push(&sp, lista_nueva(&arena));
+                break;
+            case OP_LISTA_ANADE:
+                r = pop(&sp);
+                a = pop(&sp);
+                lista_anade(&arena, a, r);
+                break;
+            case OP_LISTA_CUENTA:
+                a = pop(&sp);
+                push(&sp, a + 24 <= MAX_MEMORIA ? memoria_leer(a) : 0);
+                break;
+            case OP_LISTA_TRAE:
+                b = pop(&sp);
+                a = pop(&sp);
+                push(&sp, lista_trae(a, b));
+                break;
+            case OP_LEE_VOZ: {
+                u64 base = arena_tomar(&arena, 1);
+                u64 total = 0;
+                if (!base) { push(&sp, 0); break; }
+                for (;;) {
+                    i64 leido;
+                    u32 resto;
+                    if (base + total + 1 >= ARENA_TOPE) break;
+                    resto = (u32)(ARENA_TOPE - (base + total) - 1);
+                    if (resto > 65536) resto = 65536;
+                    leido = sys3(0, 0, (i64)((u8 *)memoria + base + total), resto);
+                    if (leido <= 0) break;
+                    total += (u64)leido;
+                }
+                ((u8 *)memoria)[base + total] = 0;
+                arena = base + total + 1;
+                push(&sp, base);
+                break;
+            }
             case OP_FIN: return 1;
             default: return 0;
         }
