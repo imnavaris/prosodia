@@ -1,0 +1,433 @@
+typedef unsigned long u64;
+typedef long i64;
+typedef unsigned char u8;
+typedef unsigned int u32;
+
+#define MAX_CODIGO (256 * 1024)
+#define MAX_MEMORIA (16 * 1024 * 1024)
+#define MAX_PILA (1024 * 1024)
+#define MAX_LINEAS 20000
+#define MAX_ETIQUETAS 512
+#define MAX_NOMBRE 128
+
+enum {
+    OP_NADA = 0,
+    OP_NUMERO = 1,
+    OP_LETRA = 2,
+    OP_COPIA = 3,
+    OP_OLVIDA = 4,
+    OP_CAMBIA = 5,
+    OP_SUMA = 6,
+    OP_RESTA = 7,
+    OP_MULTIPLICA = 8,
+    OP_DIVIDE = 9,
+    OP_MODULO = 10,
+    OP_COMPARA = 11,
+    OP_TRAE = 12,
+    OP_GUARDA = 13,
+    OP_SALTA = 14,
+    OP_SALTA_CERO = 15,
+    OP_LLAMA = 16,
+    OP_VUELVE = 17,
+    OP_SISTEMA = 18,
+    OP_FIN = 19
+};
+
+static u8 codigo[MAX_CODIGO];
+static u32 largo_codigo;
+static u64 memoria[MAX_MEMORIA / 8];
+static u64 pila[MAX_PILA];
+static u8 archivo_propio[1024 * 1024];
+static u8 entrada[512 * 1024];
+static u8 salida[1024 * 1024 + 64];
+
+typedef struct {
+    u8 nombre[MAX_NOMBRE];
+    u32 largo;
+    u32 destino;
+    u32 parche;
+} Etiqueta;
+
+static Etiqueta etiquetas[MAX_ETIQUETAS];
+static u32 n_etiquetas;
+
+static i64 sys3(i64 n, i64 a, i64 b, i64 c) {
+    i64 r;
+    register i64 r10 __asm__("r10") = 0;
+    __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10) : "rcx", "r11", "memory");
+    return r;
+}
+
+static i64 sys1(i64 n, i64 a) {
+    return sys3(n, a, 0, 0);
+}
+
+static u32 largo_texto(const u8 *s) {
+    u32 n = 0;
+    while (s[n]) n++;
+    return n;
+}
+
+static void escribir_error(const char *s) {
+    u32 n = largo_texto((const u8 *)s);
+    sys3(1, 2, (i64)s, n);
+}
+
+static void copiar(u8 *d, const u8 *s, u32 n) {
+    u32 i;
+    for (i = 0; i < n; i++) d[i] = s[i];
+}
+
+static int igual(const u8 *a, const u8 *b, u32 n) {
+    u32 i;
+    for (i = 0; i < n; i++) {
+        if (a[i] != b[i]) return 0;
+    }
+    return 1;
+}
+
+static int igual_str(const u8 *a, u32 n, const char *b) {
+    u32 m = largo_texto((const u8 *)b);
+    return n == m && igual(a, (const u8 *)b, n);
+}
+
+static void emitir(u8 b) {
+    if (largo_codigo < MAX_CODIGO) codigo[largo_codigo++] = b;
+}
+
+static void emitir_u32(u32 v) {
+    emitir((u8)(v & 255));
+    emitir((u8)((v >> 8) & 255));
+    emitir((u8)((v >> 16) & 255));
+    emitir((u8)((v >> 24) & 255));
+}
+
+static void emitir_u64(u64 v) {
+    int i;
+    for (i = 0; i < 8; i++) emitir((u8)((v >> (i * 8)) & 255));
+}
+
+static void emitir_parche(u32 *parche) {
+    *parche = largo_codigo;
+    emitir_u32(0);
+}
+
+static int buscar_etiqueta(const u8 *nombre, u32 largo) {
+    u32 i;
+    for (i = 0; i < n_etiquetas; i++) {
+        if (etiquetas[i].largo == largo && igual(etiquetas[i].nombre, nombre, largo)) return (int)i;
+    }
+    return -1;
+}
+
+static int agregar_etiqueta(const u8 *nombre, u32 largo, u32 destino) {
+    Etiqueta *e;
+    if (n_etiquetas >= MAX_ETIQUETAS || largo >= MAX_NOMBRE) return 0;
+    if (buscar_etiqueta(nombre, largo) >= 0) return 0;
+    e = &etiquetas[n_etiquetas++];
+    copiar(e->nombre, nombre, largo);
+    e->largo = largo;
+    e->destino = destino;
+    e->parche = 0;
+    return 1;
+}
+
+static u32 trim_ini(const u8 *s, u32 ini, u32 fin) {
+    while (ini < fin && (s[ini] == ' ' || s[ini] == '\t' || s[ini] == '\r')) ini++;
+    return ini;
+}
+
+static u32 trim_fin(const u8 *s, u32 ini, u32 fin) {
+    while (fin > ini && (s[fin - 1] == ' ' || s[fin - 1] == '\t' || s[fin - 1] == '\r')) fin--;
+    return fin;
+}
+
+static int entero(const u8 *s, u32 ini, u32 fin, u64 *v) {
+    u64 r = 0;
+    u32 i;
+    if (ini >= fin) return 0;
+    for (i = ini; i < fin; i++) {
+        if (s[i] < '0' || s[i] > '9') return 0;
+        r = r * 10 + (u64)(s[i] - '0');
+    }
+    *v = r;
+    return 1;
+}
+
+typedef struct {
+    u8 nombre[MAX_NOMBRE];
+    u32 largo;
+    u32 parche;
+} Pendiente;
+
+static Pendiente pendientes[MAX_CODIGO / 5];
+static u32 n_pendientes;
+
+static void pendiente(const u8 *nombre, u32 largo, u32 parche) {
+    Pendiente *p;
+    if (n_pendientes >= MAX_CODIGO / 5 || largo >= MAX_NOMBRE) return;
+    p = &pendientes[n_pendientes++];
+    copiar(p->nombre, nombre, largo);
+    p->largo = largo;
+    p->parche = parche;
+}
+
+static int analizar_linea(const u8 *s, u32 ini, u32 fin) {
+    u32 i;
+    u32 n;
+    if (ini >= fin) return 1;
+    if (igual_str(s + ini, fin - ini, "Nace la nada.")) { emitir(OP_NADA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Copio la cima.")) { emitir(OP_COPIA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Olvido la cima.")) { emitir(OP_OLVIDA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Cambio la cima.")) { emitir(OP_CAMBIA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Sumo.")) { emitir(OP_SUMA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Resto.")) { emitir(OP_RESTA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Multiplico.")) { emitir(OP_MULTIPLICA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Divido.")) { emitir(OP_DIVIDE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Módulo.")) { emitir(OP_MODULO); return 1; }
+    if (igual_str(s + ini, fin - ini, "Comparo.")) { emitir(OP_COMPARA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Traigo de la memoria.")) { emitir(OP_TRAE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Guardo en la memoria.")) { emitir(OP_GUARDA); return 1; }
+    if (igual_str(s + ini, fin - ini, "Vuelvo.")) { emitir(OP_VUELVE); return 1; }
+    if (igual_str(s + ini, fin - ini, "Fin.")) { emitir(OP_FIN); return 1; }
+
+    if (fin - ini > 16 && igual(s + ini, (const u8 *)"Nace el número ", 16)) {
+        u64 v;
+        if (s[fin - 1] != '.') return 0;
+        if (!entero(s, ini + 16, fin - 1, &v)) return 0;
+        emitir(OP_NUMERO);
+        emitir_u64(v);
+        return 1;
+    }
+    if (fin - ini > 15 && igual(s + ini, (const u8 *)"Nace la letra ", 14)) {
+        if (s[fin - 1] != '.' || fin - ini < 16) return 0;
+        emitir(OP_LETRA);
+        emitir(s[ini + 14]);
+        return 1;
+    }
+    if (fin - ini > 10 && igual(s + ini, (const u8 *)"Etiqueta ", 9)) {
+        if (s[fin - 1] != '.') return 0;
+        n = fin - ini - 10;
+        return agregar_etiqueta(s + ini + 9, n, largo_codigo);
+    }
+    if (fin - ini > 9 && igual(s + ini, (const u8 *)"Salto a ", 8)) {
+        u32 parche;
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_SALTA);
+        emitir_parche(&parche);
+        pendiente(s + ini + 8, fin - ini - 9, parche);
+        return 1;
+    }
+    if (fin - ini > 32 && igual(s + ini, (const u8 *)"Si la cima no es cero, salto a ", 31)) {
+        u32 parche;
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_SALTA_CERO);
+        emitir_parche(&parche);
+        pendiente(s + ini + 31, fin - ini - 32, parche);
+        return 1;
+    }
+    if (fin - ini > 17 && igual(s + ini, (const u8 *)"Marco llamada a ", 16)) {
+        u32 parche;
+        if (s[fin - 1] != '.') return 0;
+        emitir(OP_LLAMA);
+        emitir_parche(&parche);
+        pendiente(s + ini + 16, fin - ini - 17, parche);
+        return 1;
+    }
+    if (fin - ini > 17 && igual(s + ini, (const u8 *)"Pido al sistema ", 16)) {
+        u64 v;
+        if (s[fin - 1] != '.') return 0;
+        if (!entero(s, ini + 16, fin - 1, &v)) return 0;
+        emitir(OP_SISTEMA);
+        emitir((u8)v);
+        return 1;
+    }
+    for (i = 0; i < fin - ini; i++) {
+        if (s[ini + i] == '\n') return 1;
+    }
+    return 0;
+}
+
+static void poner_u32(u8 *d, u32 v) {
+    d[0] = (u8)(v & 255);
+    d[1] = (u8)((v >> 8) & 255);
+    d[2] = (u8)((v >> 16) & 255);
+    d[3] = (u8)((v >> 24) & 255);
+}
+
+static int compilar(const u8 *src, u32 n) {
+    u32 i = 0;
+    u32 inicio;
+    u32 fin;
+    while (i < n) {
+        inicio = i;
+        while (i < n && src[i] != '\n') i++;
+        fin = i;
+        if (i < n) i++;
+        inicio = trim_ini(src, inicio, fin);
+        fin = trim_fin(src, inicio, fin);
+        if (!analizar_linea(src, inicio, fin)) return 0;
+    }
+    for (i = 0; i < n_pendientes; i++) {
+        int idx = buscar_etiqueta(pendientes[i].nombre, pendientes[i].largo);
+        if (idx < 0) return 0;
+        poner_u32(codigo + pendientes[i].parche, etiquetas[idx].destino);
+    }
+    return 1;
+}
+
+static u64 pop(u64 *sp) {
+    if (*sp == 0) return 0;
+    (*sp)--;
+    return pila[*sp];
+}
+
+static void push(u64 *sp, u64 v) {
+    if (*sp < MAX_PILA) {
+        pila[*sp] = v;
+        (*sp)++;
+    }
+}
+
+static int ejecutar(const u8 *bc, u32 n) {
+    u64 sp = 0;
+    u32 pc = 0;
+    u32 pasos = 0;
+    while (pc < n) {
+        u8 op = bc[pc++];
+        u64 a, b, r;
+        u32 dir;
+        switch (op) {
+            case OP_NADA: push(&sp, 0); break;
+            case OP_NUMERO:
+                if (pc + 8 > n) return 0;
+                a = 0;
+                { int k; for (k = 0; k < 8; k++) a |= ((u64)bc[pc + k]) << (8 * k); }
+                pc += 8;
+                push(&sp, a);
+                break;
+            case OP_LETRA:
+                if (pc >= n) return 0;
+                push(&sp, bc[pc++]);
+                break;
+            case OP_COPIA: a = pop(&sp); push(&sp, a); push(&sp, a); break;
+            case OP_OLVIDA: pop(&sp); break;
+            case OP_CAMBIA: a = pop(&sp); b = pop(&sp); push(&sp, a); push(&sp, b); break;
+            case OP_SUMA: b = pop(&sp); a = pop(&sp); push(&sp, a + b); break;
+            case OP_RESTA: b = pop(&sp); a = pop(&sp); push(&sp, a - b); break;
+            case OP_MULTIPLICA: b = pop(&sp); a = pop(&sp); push(&sp, a * b); break;
+            case OP_DIVIDE: b = pop(&sp); a = pop(&sp); push(&sp, b == 0 ? 0 : a / b); break;
+            case OP_MODULO: b = pop(&sp); a = pop(&sp); push(&sp, b == 0 ? 0 : a % b); break;
+            case OP_COMPARA:
+                b = pop(&sp); a = pop(&sp);
+                push(&sp, a < b ? (u64)-1 : (a > b ? 1 : 0));
+                break;
+            case OP_TRAE:
+                a = pop(&sp);
+                if (a + 8 <= MAX_MEMORIA) {
+                    u64 v = 0; int k;
+                    for (k = 0; k < 8; k++) v |= ((u64)((u8 *)memoria)[a + k]) << (8 * k);
+                    push(&sp, v);
+                } else push(&sp, 0);
+                break;
+            case OP_GUARDA:
+                a = pop(&sp); b = pop(&sp);
+                if (a + 8 <= MAX_MEMORIA) {
+                    int k;
+                    for (k = 0; k < 8; k++) ((u8 *)memoria)[a + k] = (u8)((b >> (8 * k)) & 255);
+                }
+                break;
+            case OP_SALTA:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc = dir;
+                break;
+            case OP_SALTA_CERO:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                a = pop(&sp);
+                if (a != 0) pc = dir;
+                break;
+            case OP_LLAMA:
+                if (pc + 4 > n) return 0;
+                dir = (u32)bc[pc] | ((u32)bc[pc + 1] << 8) | ((u32)bc[pc + 2] << 16) | ((u32)bc[pc + 3] << 24);
+                pc += 4;
+                push(&sp, (u64)pc);
+                pc = dir;
+                break;
+            case OP_VUELVE:
+                a = pop(&sp);
+                pc = (u32)a;
+                break;
+            case OP_SISTEMA:
+                if (pc >= n) return 0;
+                b = bc[pc++];
+                a = pop(&sp);
+                r = 0;
+                { u64 x = pop(&sp); u64 y = pop(&sp);
+                  if ((b == 0 || b == 1 || b == 2 || b == 257) && x < MAX_MEMORIA) x += (u64)memoria;
+                  r = (u64)sys3((i64)b, (i64)a, (i64)x, (i64)y); }
+                push(&sp, r);
+                break;
+            case OP_FIN: return 1;
+            default: return 0;
+        }
+        pasos++;
+        if (pasos == 0) return 1;
+    }
+    return 1;
+}
+
+static i64 leer_todo(i64 fd, u8 *buf, u32 max) {
+    u32 total = 0;
+    while (total < max) {
+        i64 r = sys3(0, fd, (i64)(buf + total), max - total);
+        if (r <= 0) break;
+        total += (u32)r;
+    }
+    return (i64)total;
+}
+
+static int escribir_todo(i64 fd, const u8 *buf, u32 n) {
+    u32 hecho = 0;
+    while (hecho < n) {
+        i64 r = sys3(1, fd, (i64)(buf + hecho), n - hecho);
+        if (r <= 0) return 0;
+        hecho += (u32)r;
+    }
+    return 1;
+}
+
+int prosodia_main(void) {
+    i64 n_self = sys3(2, (i64)"/proc/self/exe", 0, 0);
+    i64 tam;
+    if (n_self < 0) { escribir_error("SEM_ERR\n"); return 2; }
+    tam = sys3(0, n_self, (i64)archivo_propio, sizeof(archivo_propio));
+    sys1(3, n_self);
+    if (tam < 13) { escribir_error("SEM_ERR\n"); return 2; }
+    if (tam > 13 && igual(archivo_propio + tam - 5, (const u8 *)"PRSB1", 5)) {
+        u64 largo = 0;
+        int k;
+        for (k = 0; k < 8; k++) largo |= ((u64)archivo_propio[tam - 13 + k]) << (8 * k);
+        if (largo > MAX_CODIGO || tam < 13 + (i64)largo) { escribir_error("SEM_ERR\n"); return 2; }
+        return ejecutar(archivo_propio + tam - 13 - (i64)largo, (u32)largo) ? 0 : 2;
+    }
+    {
+        i64 n = leer_todo(0, entrada, sizeof(entrada));
+        if (n < 0) { escribir_error("SEM_ERR\n"); return 2; }
+        if (!compilar(entrada, (u32)n)) { escribir_error("SEM_ERR\n"); return 2; }
+    }
+    {
+        u32 total = (u32)tam;
+        u32 i;
+        copiar(salida, archivo_propio, (u32)tam);
+        copiar(salida + total, codigo, largo_codigo);
+        total += largo_codigo;
+        for (i = 0; i < 8; i++) salida[total++] = (u8)(((u64)largo_codigo >> (8 * i)) & 255);
+        copiar(salida + total, (const u8 *)"PRSB1", 5);
+        total += 5;
+        if (!escribir_todo(1, salida, total)) return 2;
+    }
+    return 0;
+}
