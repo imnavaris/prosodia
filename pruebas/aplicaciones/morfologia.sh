@@ -14,6 +14,9 @@ int main(void){
     r=clasificar_palabra("mar"); ok(r.dominio==DOMINIO_AGUA && r.clase==CLASE_SUSTANTIVO, "mar agua sustantivo");
     r=clasificar_palabra("flor"); ok(r.dominio==DOMINIO_TIERRA, "flor tierra");
     r=clasificar_palabra("bellisimo"); ok(r.intensidad>=2, "bellisimo aumentativo");
+    r=clasificar_palabra("perrito"); ok(r.intensidad==0, "perrito diminutivo minimiza");
+    r=clasificar_palabra("grandote"); ok(r.intensidad==2, "grandote aumentativo");
+    { char latin[]={'c','o','r','a','z','\xF3','n',0}; r=clasificar_palabra(latin); ok(r.dominio==DOMINIO_CUERPO, "latin-1 omega plegado"); }
     r=clasificar_palabra("casas"); ok(r.numero==NUMERO_PLURAL, "casas plural");
     r=clasificar_palabra("mes"); ok(r.numero!=NUMERO_PLURAL, "mes no plural");
     a=clasificar_palabra("corazon"); r=clasificar_palabra("corazon"); ok(a.dominio==r.dominio && a.intensidad==r.intensidad, "corazon estable");

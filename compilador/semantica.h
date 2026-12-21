@@ -7,8 +7,4 @@ typedef enum { NUMERO_INDEFINIDO=0,NUMERO_SINGULAR,NUMERO_PLURAL } numero_palabr
 typedef enum { EF_NINGUNO=0,EF_LUZ,EF_OSCURO,EF_CALMA,EF_CAOS,EF_ENERGIA,EF_NIEBLA,EF_ACUARELA,EF_TINTA,EF_NEON,EF_OLEO,EF_DERIVA,EF_CENTRO,EF_CICLO } efecto_poetico;
 typedef struct { dominio_poetico dominio; clase_palabra clase; numero_palabra numero; int intensidad; unsigned char efecto; } rasgos_poeticos;
 rasgos_poeticos clasificar_palabra(const char *palabra);
-rasgos_poeticos clasificar_palabra_poetica(const char *palabra);
-const char *nombre_dominio_poetico(dominio_poetico d);
-const char *nombre_clase_palabra(clase_palabra c);
-const char *nombre_numero_palabra(numero_palabra n);
 #endif

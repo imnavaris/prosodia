@@ -3,7 +3,7 @@
 #include <string.h>
 #include "semantica.h"
 
-typedef struct { const char *p; unsigned char d,i,c,ef,pf; } R;
+typedef struct { const char *p; unsigned char d; signed char i; unsigned char c,ef,pf; } R;
 static const R T[]={
 #include "tabla_semantica.h"
 };
@@ -25,12 +25,16 @@ static void plegar(const char *s,char*d,size_t cap){
     size_t j=0;
     for(size_t i=0; s[i] && j+1<cap; i++){
         unsigned char x=(unsigned char)s[i];
+        unsigned char y=0;
         if(x>='A'&&x<='Z'){ d[j++]=(char)(x-'A'+'a'); continue; }
-        if(x==0xC3 && s[i+1]){
-            unsigned char y=plegar_byte((unsigned char)s[i+1]);
-            if(y){ d[j++]=y; i++; continue; }
-        }
-        if(x==0xE7){ d[j++]='s'; i++; continue; }
+        if(x==0xC3 && s[i+1]) y=plegar_byte((unsigned char)s[i+1]);
+        else if(x==0xE7) y='s';
+        else if(x>=0xE0&&x<=0xE5) y='a';
+        else if(x>=0xE8&&x<=0xEF) y='e';
+        else if(x==0xF1) y='n';
+        else if(x>=0xF2&&x<=0xF6) y='o';
+        else if(x>=0xF9&&x<=0xFC) y='u';
+        if(y){ d[j++]=y; if(x==0xC3) i++; continue; }
         d[j++]=(char)x;
     }
     d[j]=0;
@@ -78,6 +82,3 @@ rasgos_poeticos clasificar_palabra(const char *palabra){
     if(r.intensidad>3) r.intensidad=3;
     return r;
 }
-const char *nombre_dominio_poetico(dominio_poetico d){ static const char*n[]={"ninguno","agua","fuego","aire","tierra","luz","sombra","cuerpo","emocion","movimiento","tiempo","sonido","forma","vida","muerte"}; return (d>=0&&d<=14)?n[d]:n[0]; }
-const char *nombre_clase_palabra(clase_palabra c){ static const char*n[]={"ninguna","sustantivo","verbo","adjetivo","adverbio","otro"}; return (c>=0&&c<=5)?n[c]:n[0]; }
-const char *nombre_numero_palabra(numero_palabra n){ static const char*v[]={"indefinido","singular","plural"}; return (n>=0&&n<=2)?v[n]:v[0]; }

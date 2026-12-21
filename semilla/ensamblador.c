@@ -62,7 +62,6 @@ enum {
 typedef struct {
     u8 nombre[MAX_NOMBRE_NOM];
     u32 largo;
-    u64 direccion;
 } Nombre;
 static Nombre nombres[MAX_NOMBRES];
 static u32 n_nombres;
@@ -158,7 +157,6 @@ static u32 usar_nombre(const u8 *nombre, u32 largo) {
     if (n_nombres >= MAX_NOMBRES || largo == 0 || largo >= MAX_NOMBRE_NOM) return 0;
     copiar(nombres[n_nombres].nombre, nombre, largo);
     nombres[n_nombres].largo = largo;
-    nombres[n_nombres].direccion = NOMBRES_BASE + (u64)n_nombres * 8;
     return n_nombres++;
 }
 static u32 trim_ini(const u8 *s, u32 ini, u32 fin) {
