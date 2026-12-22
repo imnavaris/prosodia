@@ -1,25 +1,26 @@
 # Prosodia
 
-Prosodia toma un poema en español y lo convierte en una obra: imagen, animación, y más adelante sonido o juego.
+Prosodia es un compilador de poesía a arte visual. Escribís un poema en español y lo traduce en una obra: imagen, animación, y más adelante sonido.
 
 La fuente es un poema natural. La combinación de palabras define la obra.
 
 ## Uso
 
 ```sh
-./construir
-./prosodia ejecutar ejemplos/poema.prs -o obra.ppm
-./prosodia ejecutar ejemplos/poema.prs -o obra.png -s 1280x720
-./prosodia ejecutar ejemplos/poema.prs -o obra.ppm -a
-./prosodia compilar ejemplos/poema.prs -o poema
-./prosodia vivo
+npm install
+npm run dev
 ```
 
+Abrí `http://127.0.0.1:5173`, escribí el poema, y la obra aparece.
+
 ## Modos
-- Default: determinista (misma fuente => misma obra).
-- `-a` / `--azar`: semilla aleatoria.
-- `-r N`: semilla fija.
+
+- Por defecto: determinista (misma fuente y semilla → misma obra).
+- Semilla fija: el número de semilla cambia la obra.
+- Azar: semilla aleatoria por render.
 
 ## Documentación
 
-- Índice: `docs/INDEX.md`
+- Plan maestro: `docs/PLAN-MAESTRO.md`
+- Filosofía: `docs/filosofia.md`
+- Lenguaje: `docs/lenguaje.md`
